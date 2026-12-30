@@ -1,0 +1,15 @@
+# Build artifacts & local runtime files
+dist/
+风暴之城决策助手.exe
+self_test_report.txt
+data/user_settings.json
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Temp / scratch
+tests/
+*.tmp
+*.bak
