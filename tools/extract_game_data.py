@@ -303,14 +303,18 @@ def main():
 
     # 1. Helper metadata tables
     cat_zh = {}
+    cat_en = {}
     for pid in by_cls.get('Eremite.Model.GoodCategoryModel', []):
         nm, o, _ = read_so(pid, 'Eremite.Model.GoodCategoryModel')
         cat_zh[pid] = loca(o, 'displayName', nm)
+        cat_en[pid] = loca_en(o, 'displayName', nm)
 
     bcat_zh = {}
+    bcat_en = {}
     for pid in by_cls.get('Eremite.Buildings.BuildingCategoryModel', []):
         nm, o, _ = read_so(pid, 'Eremite.Buildings.BuildingCategoryModel')
         bcat_zh[pid] = loca(o, 'displayName', nm)
+        bcat_en[pid] = loca_en(o, 'displayName', nm)
 
     tag_info = {}
     for pid in by_cls.get('Eremite.Buildings.BuildingTagModel', []):
@@ -318,7 +322,9 @@ def main():
         tag_info[pid] = {
             'id': nm,
             'zhName': re.sub(r'\s*[（(]\s*<sprite[^>]*>\s*[）)]\s*', '', loca(o, 'displayName', nm)).strip(),
+            'enName': re.sub(r'\s*[（(]\s*<sprite[^>]*>\s*[）)]\s*', '', loca_en(o, 'displayName', nm)).strip(),
             'tooltip': clean_text(loca(o, 'tooltip', '')),
+            'tooltipEn': clean_text(loca_en(o, 'tooltip', '')),
             'visible': bool(o.get('visible', False))
         }
 
@@ -337,6 +343,7 @@ def main():
         need_cat_info[pid] = {
             'id': nm,
             'zhName': loca(o, 'displayName', nm),
+            'enName': loca_en(o, 'displayName', nm),
             'solveHunger': bool(o.get('solveHunger', False)),
             'isHouseBased': bool(o.get('isHouseBased', False)),
         }
@@ -347,6 +354,7 @@ def main():
         resolve_eff_info[pid] = {
             'id': nm,
             'zhName': loca(o, 'displayName', nm),
+            'enName': loca_en(o, 'displayName', nm),
             'resolve': int(o.get('resolve', 0)),
         }
 
@@ -366,6 +374,7 @@ def main():
     goods = []
     goods_by_pid = {}
     sprite_map = {}
+    sprite_map_en = {}
     for pid in by_cls.get('Eremite.Model.GoodModel', []):
         nm, o, _ = read_so(pid, 'Eremite.Model.GoodModel')
         if not o.get('isActive', True):
@@ -381,6 +390,7 @@ def main():
             'enName': en_name,
             'category': name_of(o.get('category', 0)),
             'categoryZh': cat_zh.get(o.get('category', 0), ''),
+            'categoryEn': cat_en.get(o.get('category', 0), ''),
             'eatable': bool(o.get('eatable', False)),
             'eatingFullness': round(float(o.get('eatingFullness', 0.0)), 2),
             'canBeBurned': bool(o.get('canBeBurned', False)),
@@ -390,11 +400,14 @@ def main():
             'order': int(o.get('order', 0)),
             'tags': [name_of(tp) for tp in o.get('tags', []) if name_of(tp)],
             'descZh': clean_text(loca(o, 'shortDescription', '')),
+            'descEn': clean_text(loca_en(o, 'shortDescription', '')),
         }
         goods.append(g)
         goods_by_pid[pid] = g
         sprite_map[nm.lower()] = zh_name
         sprite_map[strip_good_prefix(nm).lower()] = zh_name
+        sprite_map_en[nm.lower()] = en_name
+        sprite_map_en[strip_good_prefix(nm).lower()] = en_name
     goods.sort(key=lambda x: (x['category'], x['order'], x['zhName']))
     print(f'  Goods extracted (byte-exact): {len(goods)}')
 
@@ -410,6 +423,23 @@ def main():
         'pipe': '管材', 'pipes': '管材', 'water': '雨水',
         'drizzle water': '细雨雨水', 'clearance water': '晴朗雨水', 'storm water': '风暴雨水',
     })
+    sprite_map_en.update({
+        'parts': 'Parts', 'amber': 'Amber', 'wood': 'Wood', 'coal': 'Coal', 'oil': 'Oil',
+        'tools': 'Simple Tools', 'simple tools': 'Simple Tools', 'planks': 'Planks', 'bricks': 'Bricks',
+        'fabric': 'Fabric', 'flour': 'Flour', 'pie': 'Pie', 'biscuits': 'Biscuits',
+        'jerky': 'Jerky', 'skewers': 'Skewers', 'porridge': 'Porridge', 'pickled goods': 'Pickled Goods',
+        'paste': 'Paste', 'coats': 'Coats', 'boots': 'Boots', 'ale': 'Ale', 'wine': 'Wine',
+        'incense': 'Incense', 'tea': 'Tea', 'training gear': 'Training Gear', 'scrolls': 'Scrolls',
+        'pottery': 'Pottery', 'barrels': 'Barrels', 'waterskins': 'Waterskins',
+        'pipe': 'Pipes', 'pipes': 'Pipes', 'water': 'Rainwater',
+        'drizzle water': 'Drizzle Water', 'clearance water': 'Clearance Water', 'storm water': 'Storm Water',
+    })
+    # Also fix descZh/descEn sprite tokens in goods now that sprite maps are complete
+    for pid, g in goods_by_pid.items():
+        if '<sprite' in g['descZh']:
+            g['descZh'] = clean_text(g['descZh'], sprite_map)
+        if '<sprite' in g['descEn']:
+            g['descEn'] = clean_text(g['descEn'], sprite_map_en)
 
     # 3. Needs
     needs = {}
@@ -424,21 +454,29 @@ def main():
         good_id = name_of(good_pid)
         pres_pid = o.get('presentation', 0)
         zh_name = ref_eff.get('zhName') or nm
+        en_name = ref_eff.get('enName') or nm
         # Try cleaner loca key for need
         if good_id in [g['id'] for g in goods]:
             g_match = goods_by_pid.get(good_pid)
             if g_match:
                 zh_name = g_match['zhName']
+                en_name = g_match['enName']
         else:
             for lk in (f'Need_{nm}_Name', f'ResolveEffect_Need_{nm}_Name', f'Wiki_Need_{nm}'):
                 if lk in zh:
                     zh_name = zh[lk]
                     break
+            for lk in (f'Need_{nm}_Name', f'ResolveEffect_Need_{nm}_Name', f'Wiki_Need_{nm}'):
+                if lk in en:
+                    en_name = en[lk]
+                    break
         nd = {
             'id': nm,
             'zhName': zh_name,
+            'enName': en_name,
             'category': cat_info.get('id', ''),
             'categoryZh': cat_info.get('zhName', ''),
+            'categoryEn': cat_info.get('enName', ''),
             'solveHunger': cat_info.get('solveHunger', False),
             'isHouseBased': cat_info.get('isHouseBased', False),
             'goodId': good_id,
@@ -460,6 +498,15 @@ def main():
         'Frog': '护火者：新村民抵达速度加快',
         'Bat': '护火者：放逐与专精加成增强',
     }
+    firekeeper_map_en = {
+        'Human': "Firekeeper: Queen's Impatience grows slower",
+        'Beaver': 'Firekeeper: Hearth fuel consumption reduced',
+        'Lizard': 'Firekeeper: +1 to Global Resolve',
+        'Harpy': 'Firekeeper: +5 to villager carrying capacity',
+        'Foxes': 'Firekeeper: Hostility from discovered glades reduced',
+        'Frog': 'Firekeeper: Newcomers arrive faster',
+        'Bat': 'Firekeeper: Exile & specialization bonuses enhanced',
+    }
     races = []
     race_zh_map = {}
     for pid in by_cls.get('Eremite.Model.RaceModel', []):
@@ -480,40 +527,55 @@ def main():
             bperk_pid = ch.get('buildingPerk', 0)
             geff_pid = ch.get('globalEffect', 0)
             label_parts = []
+            label_parts_en = []
             if eff_pid:
                 enm = name_of(eff_pid)
                 if 'Extra' in enm or 'Double' in enm or 'Prod' in enm or 'Crit' in enm:
                     b_type = 'double_prod'
                     label_parts.append('暴击双倍产出')
+                    label_parts_en.append('Double Yield')
                 else:
                     label_parts.append(enm)
+                    label_parts_en.append(enm)
             if bperk_pid:
                 bnm = name_of(bperk_pid)
                 if 'Resolve' in bnm or 'Comfort' in bnm or 'Like' in bnm or 'Proficiency' in bnm or 'Cooperation' in ti['id'] or 'Warmth' in ti['id']:
                     b_type = 'comfort' if b_type == 'bonus' else b_type
                     label_parts.append('舒适(+5士气)')
+                    label_parts_en.append('Comfort (+5 Resolve)')
                 else:
                     label_parts.append(bnm)
+                    label_parts_en.append(bnm)
             elif eff_pid and b_type == 'bonus':
                 label_parts.append('专精加成')
+                label_parts_en.append('Specialization Bonus')
             chars.append({
                 'tagId': ti['id'],
                 'tagZh': ti['zhName'],
+                'tagEn': ti['enName'],
                 'bonusType': b_type,
                 'bonusDesc': ' / '.join(label_parts) if label_parts else '专精',
+                'bonusDescEn': ' / '.join(label_parts_en) if label_parts_en else 'Specialization',
             })
         tresh = o.get('resolveForReputationTreshold', [15, 50])
         resil_zh = clean_text(loca(o, 'resilienceLabel', ''))
+        resil_en = clean_text(loca_en(o, 'resilienceLabel', ''))
         rev_desc = clean_text(loca(o, 'revealEffectLongDesc', ''), sprite_map)
+        rev_desc_en = clean_text(loca_en(o, 'revealEffectLongDesc', ''), sprite_map_en)
         races.append({
             'id': nm,
             'zhName': zh_name,
             'enName': en_name,
             'shortDescZh': clean_text(loca(o, 'shortDescription', ''), sprite_map),
+            'shortDescEn': clean_text(loca_en(o, 'shortDescription', ''), sprite_map_en),
             'passiveDescZh': clean_text(loca(o, 'passiveEffectDesc', ''), sprite_map),
+            'passiveDescEn': clean_text(loca_en(o, 'passiveEffectDesc', ''), sprite_map_en),
             'resilienceZh': resil_zh,
+            'resilienceEn': resil_en,
             'revealDescZh': rev_desc,
+            'revealDescEn': rev_desc_en,
             'firekeeperZh': firekeeper_map.get(nm, ''),
+            'firekeeperEn': firekeeper_map_en.get(nm, ''),
             'initialResolve': round(float(o.get('initialResolve', 10.0)), 1),
             'resolveThresholdStart': round(float(tresh[0]), 1),
             'resolveThresholdMax': round(float(tresh[1]), 1) if len(tresh) > 1 else 50.0,
@@ -663,6 +725,7 @@ def main():
             'id': nm,
             'needId': nd['id'] if nd else '',
             'needZh': nd['zhName'] if nd else nm,
+            'needEn': nd['enName'] if nd else nm,
             'isGoodConsumed': bool(o.get('isGoodConsumed', True)),
             'requiredGoods': req_goods,
         }
@@ -701,7 +764,9 @@ def main():
             'zhName': zh_name,
             'enName': en_name,
             'categoryZh': bcat_zh.get(o.get('category', 0), ''),
+            'categoryEn': bcat_en.get(o.get('category', 0), ''),
             'descZh': clean_text(loca(o, 'description', ''), sprite_map),
+            'descEn': clean_text(loca_en(o, 'description', ''), sprite_map_en),
             'isActive': bool(o.get('isActive', True)),
             'canBePicked': bool(o.get('canBePicked', False)),
             'initiallyEssential': bool(o.get('initiallyEssential', False)),
@@ -793,7 +858,7 @@ def main():
         b = base_building(nm, o, 'House')
         b['housingPlaces'] = int(o.get('housingPlaces', 0))
         b['housingRaces'] = [name_of(rp) for rp in o.get('housingRaces', []) if name_of(rp)]
-        b['servedNeeds'] = [{'id': needs[np]['id'], 'needId': needs[np]['id'], 'needZh': needs[np]['zhName'], 'isGoodConsumed': False, 'requiredGoods': []} for np in o.get('servedNeeds', []) if np in needs]
+        b['servedNeeds'] = [{'id': needs[np]['id'], 'needId': needs[np]['id'], 'needZh': needs[np]['zhName'], 'needEn': needs[np]['enName'], 'isGoodConsumed': False, 'requiredGoods': []} for np in o.get('servedNeeds', []) if np in needs]
         buildings.append(b)
 
     for pid in by_cls.get('Eremite.Buildings.BlightPostModel', []):
@@ -861,6 +926,7 @@ def main():
         trees[pid] = {
             'id': nm,
             'zhName': loca(o, 'displayName', nm),
+            'enName': loca_en(o, 'displayName', nm),
             'mainGood': name_of(prod.get('good', 0)),
             'mainAmount': int(prod.get('amount', 1)),
             'charges': int(o.get('charges', 0)),
@@ -880,6 +946,7 @@ def main():
         deposits[pid] = {
             'id': nm,
             'zhName': loca(o, 'displayName', nm),
+            'enName': loca_en(o, 'displayName', nm),
             'sizeType': int(o.get('type', 0)),
             'minGradeLevel': ginfo['level'],
             'charges': int(o.get('charges', 0)),
@@ -901,6 +968,7 @@ def main():
         lakes[pid] = {
             'id': nm,
             'zhName': loca(o, 'displayName', nm),
+            'enName': loca_en(o, 'displayName', nm),
             'sizeType': int(o.get('type', 0)),
             'minGradeLevel': ginfo['level'],
             'charges': int(o.get('charges', 0)),
@@ -921,6 +989,7 @@ def main():
         ores[pid] = {
             'id': nm,
             'zhName': loca(o, 'displayName', nm),
+            'enName': loca_en(o, 'displayName', nm),
             'mainGood': name_of(ref.get('good', 0)),
             'extraGoods': extras,
         }
@@ -931,6 +1000,7 @@ def main():
         springs[pid] = {
             'id': nm,
             'zhName': loca(o, 'displayName', nm),
+            'enName': loca_en(o, 'displayName', nm),
             'waterGood': water_good.get(o.get('water', 0), ''),
         }
 
@@ -987,7 +1057,9 @@ def main():
             'zhName': loca(o, 'displayName', nm),
             'enName': loca_en(o, 'displayName', nm),
             'descZh': clean_text(loca(o, 'description', ''), sprite_map),
+            'descEn': clean_text(loca_en(o, 'description', ''), sprite_map_en),
             'soilGradeZh': clean_text(loca(o, 'soilGrade', ''), sprite_map),
+            'soilGradeEn': clean_text(loca_en(o, 'soilGrade', ''), sprite_map_en),
             'trees': nat_cont.get(o.get('mapResources', 0), []),
             'deposits': dep_cont.get(o.get('gladesDeposits', 0), []),
             'ores': ore_cont.get(o.get('oreDeposits', 0), []),
@@ -1088,12 +1160,14 @@ def main():
                 zh_name = zh.get(disp_key, nm)
                 en_name = en.get(disp_key, nm)
                 zh_desc = clean_text(zh.get(desc_key, ''), sprite_map)
+                en_desc = clean_text(en.get(desc_key, ''), sprite_map_en)
                 eff_raw[pid] = {
                     'id': nm,
                     'cls': cls.split('.')[-1],
                     'zhName': zh_name,
                     'enName': en_name,
                     'descZh': zh_desc,
+                    'descEn': en_desc,
                     'rarity': rarity,
                     'buyValue': buy_val,
                     'isPositive': is_pos,
@@ -1106,7 +1180,7 @@ def main():
     # Second pass: resolve 2-hop relatedGoods / relatedBuildings / relatedRaces / subEffects
     effects = []
     for pid, er in eff_raw.items():
-        rel_goods, rel_bldgs, rel_races, rel_tags, sub_names = [], [], [], [], []
+        rel_goods, rel_bldgs, rel_races, rel_tags, sub_names, sub_names_en = [], [], [], [], [], []
         seen_pids = {pid}
         frontier = list(er['refs'])
         depth = 0
@@ -1129,6 +1203,8 @@ def main():
                     sub = eff_raw[rpid]
                     if sub['zhName'] and sub['zhName'] != er['zhName'] and len(sub_names) < 4:
                         sub_names.append(sub['zhName'])
+                    if sub['enName'] and sub['enName'] != er['enName'] and len(sub_names_en) < 4:
+                        sub_names_en.append(sub['enName'])
                     next_f.extend(sub['refs'])
             frontier = next_f
             depth += 1
@@ -1141,12 +1217,21 @@ def main():
             hints.extend(sub_names)
             desc = desc + f'（参数参考：{"，".join(hints[:3])}）'
 
+        desc_en = er['descEn']
+        if ('{0}' in desc_en or '{1}' in desc_en) and (er['numHint'] is not None or sub_names_en):
+            hints_en = []
+            if er['numHint'] is not None:
+                hints_en.append(str(er['numHint']))
+            hints_en.extend(sub_names_en)
+            desc_en = desc_en + f' (Ref: {", ".join(hints_en[:3])})'
+
         effects.append({
             'id': er['id'],
             'cls': er['cls'],
             'zhName': er['zhName'],
             'enName': er['enName'],
             'descZh': desc,
+            'descEn': desc_en,
             'rarity': er['rarity'],
             'buyValue': er['buyValue'],
             'isPositive': er['isPositive'],
@@ -1170,9 +1255,9 @@ def main():
         for ep in biome_eff_map.get(bm['id'], []):
             ei = eff_by_pid.get(ep)
             if ei:
-                b_effs.append({'id': ei['id'], 'zhName': ei['zhName'], 'descZh': ei['descZh']})
+                b_effs.append({'id': ei['id'], 'zhName': ei['zhName'], 'enName': ei['enName'], 'descZh': ei['descZh'], 'descEn': ei['descEn']})
             elif name_of(ep):
-                b_effs.append({'id': name_of(ep), 'zhName': name_of(ep), 'descZh': ''})
+                b_effs.append({'id': name_of(ep), 'zhName': name_of(ep), 'enName': name_of(ep), 'descZh': '', 'descEn': ''})
         bm['biomeEffects'] = b_effs
 
     # 9b. Seasonal Effects / Weather Mysteries (Conditional + Simple)
@@ -1189,7 +1274,9 @@ def main():
             'id': nm,
             'kind': 'Conditional',
             'zhName': clean_text(loca(o, 'displayName', nm)),
+            'enName': clean_text(loca_en(o, 'displayName', nm)),
             'descZh': clean_text(loca(o, 'description', ''), sprite_map),
+            'descEn': clean_text(loca_en(o, 'description', ''), sprite_map_en),
             'isPositive': bool(o.get('isPositive', False)),
             'season': int(o.get('season', 2)),
             'minHostility': int(o.get('hostilityLevel', 0)),
@@ -1207,13 +1294,17 @@ def main():
         ep = o.get('effect', 0)
         ei = eff_by_pid.get(ep)
         zh_n = ei['zhName'] if ei else nm
+        en_n = ei['enName'] if ei else nm
         desc_z = ei['descZh'] if ei else ''
+        desc_e = ei['descEn'] if ei else ''
         is_pos = ei['isPositive'] if ei else (int(o.get('season', 0)) == 0)
         seasonal_effects.append({
             'id': nm,
             'kind': 'Simple',
             'zhName': zh_n,
+            'enName': en_n,
             'descZh': desc_z,
+            'descEn': desc_e,
             'isPositive': is_pos,
             'season': int(o.get('season', 0)),
             'minHostility': int(o.get('hostilityLevel', 0)),
@@ -1253,7 +1344,9 @@ def main():
         try:
             nm, o, end_p, total = reader.read_object(b, 'Eremite.Buildings.RelicModel')
             zh_n = clean_text(loca(o, 'displayName', nm))
+            en_n = clean_text(loca_en(o, 'displayName', nm))
             desc_z = clean_text(loca(o, 'description', ''), sprite_map)
+            desc_e = clean_text(loca_en(o, 'description', ''), sprite_map_en)
             danger = int(o.get('dangerLevel', 0))
             is_ev = bool(o.get('isGladeEvent', False))
             ruin_bid = ruin_to_building.get(pid, '')
@@ -1263,12 +1356,17 @@ def main():
                     ruin_bid = cand
 
             active_effs = []
+            active_effs_en = []
             for ep in o.get('activeEffects', []):
                 ei = eff_by_pid.get(ep)
                 if ei and ei['descZh']:
                     active_effs.append(ei['zhName'] + ': ' + ei['descZh'])
                 elif name_of(ep):
                     active_effs.append(name_of(ep))
+                if ei and ei['descEn']:
+                    active_effs_en.append(ei['enName'] + ': ' + ei['descEn'])
+                elif name_of(ep):
+                    active_effs_en.append(name_of(ep))
 
             decisions = []
             diffs = o.get('difficulties', [])
@@ -1277,32 +1375,41 @@ def main():
                 for idx_d, dec in enumerate(diffs[0].get('decisions', [])):
                     lbl_pid = dec.get('label', 0)
                     dec_lbl = ''
+                    dec_lbl_en = ''
                     if lbl_pid and lbl_pid in so_info:
                         l_nm = so_info[lbl_pid][1]
                         dec_lbl = zh.get(l_nm, l_nm.replace('Label_Relic_', '').replace('_', ' '))
+                        dec_lbl_en = en.get(l_nm, l_nm.replace('Label_Relic_', '').replace('_', ' '))
                     gst_pid = dec.get('requriedGoods', 0)
                     req_sets = gst_map.get(gst_pid, [])
                     work_effs = []
+                    work_effs_en = []
                     for ep in dec.get('workingEffects', []):
                         ei = eff_by_pid.get(ep)
                         if ei:
                             work_effs.append(ei['zhName'])
+                            work_effs_en.append(ei['enName'])
                     decisions.append({
                         'index': idx_d,
                         'labelZh': dec_lbl or f'选项 {idx_d + 1}',
+                        'labelEn': dec_lbl_en or f'Option {idx_d + 1}',
                         'workingTime': round(float(dec.get('workingTime', 0.0)), 1),
                         'requiredSlots': req_sets,
                         'workingEffects': work_effs,
+                        'workingEffectsEn': work_effs_en,
                     })
 
             relics.append({
                 'id': nm,
                 'zhName': zh_n,
+                'enName': en_n,
                 'descZh': desc_z,
+                'descEn': desc_e,
                 'dangerLevel': danger,
                 'isGladeEvent': is_ev,
                 'ruinBuildingId': ruin_bid,
                 'activeEffects': active_effs,
+                'activeEffectsEn': active_effs_en,
                 'decisions': decisions,
             })
         except Exception as ex:
@@ -1311,11 +1418,14 @@ def main():
             relics.append({
                 'id': nm,
                 'zhName': nm,
+                'enName': nm,
                 'descZh': '',
+                'descEn': '',
                 'dangerLevel': 0,
                 'isGladeEvent': False,
                 'ruinBuildingId': ruin_to_building.get(pid, ''),
                 'activeEffects': [],
+                'activeEffectsEn': [],
                 'decisions': [],
             })
     relics.sort(key=lambda x: (-x['dangerLevel'], x['zhName']))
@@ -1366,6 +1476,7 @@ def main():
                 'zhName': zh.get(disp_key, nm),
                 'enName': en.get(disp_key, nm),
                 'customDescZh': clean_text(zh.get(cd_key, ''), sprite_map),
+                'customDescEn': clean_text(en.get(cd_key, ''), sprite_map_en),
                 'tiers': tiers,
                 'excludedBiomes': excluded_biomes,
                 'canBeFailed': can_fail,

@@ -49,7 +49,7 @@ namespace AtsHelper
                     Thread.Sleep(150);
                 }
             }
-            throw lastEx ?? new IOException("无法读取存档文件: " + path);
+            throw lastEx ?? new IOException(Loc.Pick("无法读取存档文件: ", "Failed to read save file: ") + path);
         }
 
         private static long CoordKey(int x, int y)

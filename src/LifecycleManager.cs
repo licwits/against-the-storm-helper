@@ -19,6 +19,7 @@ namespace AtsHelper
         public bool MiniHudMode { get; set; }
         public double WindowOpacity { get; set; }
         public bool HoverOpaque { get; set; }
+        public string Language { get; set; }
 
         public UserSettings()
         {
@@ -29,6 +30,7 @@ namespace AtsHelper
             MiniHudMode = true;
             WindowOpacity = 0.78;
             HoverOpaque = true;
+            Language = "";
         }
     }
 
@@ -123,12 +125,17 @@ namespace AtsHelper
                     if (s != null)
                     {
                         if (s.WindowOpacity < 0.08 || s.WindowOpacity > 1.0) s.WindowOpacity = 0.84;
+                        s.Language = Loc.Normalize(s.Language);
+                        Loc.Init(s.Language);
                         return s;
                     }
                 }
             }
             catch { }
-            return new UserSettings();
+            var def = new UserSettings();
+            def.Language = Loc.DetectSystemDefault();
+            Loc.Init(def.Language);
+            return def;
         }
 
         public static void SaveSettings(UserSettings s)

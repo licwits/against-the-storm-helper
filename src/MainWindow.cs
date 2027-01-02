@@ -81,6 +81,7 @@ namespace AtsHelper
             public RecognizedDialogKind Kind;
             public string CardId;
             public string TitleZh;
+            public string TitleEn;
             public string PreSignature;
             public DateTime TimeUtc;
         }
@@ -244,7 +245,7 @@ namespace AtsHelper
             _isMiniHud = _settings.MiniHudMode;
             if (_autoLaunched) this.ShowActivated = false;
 
-            Title = "风暴之城 决策助手 v" + _db.GameVersion + " (Alt+Q 呼出/隐藏)";
+            Title = Loc.Pick("风暴之城 决策助手 v" + _db.GameVersion + " (Alt+Q 呼出/隐藏)", "Against the Storm Helper v" + _db.GameVersion + " (Alt+Q Toggle)");
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.CanResizeWithGrip;
             Background = BgDark;
@@ -452,7 +453,7 @@ namespace AtsHelper
 
             var rootStack = new DockPanel { LastChildFill = true };
             _outerBorder.Child = rootStack;
-            Loaded += (s, e) => ApplyTextShadowDeep(_outerBorder);
+            ApplyTextShadowDeep(_outerBorder);
 
             // Capsule Bar (only visible when collapsed)
             _capsuleContainer = BuildCapsuleBar();
@@ -486,7 +487,7 @@ namespace AtsHelper
                 if (e.LeftButton == MouseButtonState.Pressed) { try { DragMove(); } catch { } }
             };
             var dp = new DockPanel();
-            var expandBtn = MakeButton("展开", MakeBrush("#2C2618"), AccentGold);
+            var expandBtn = MakeButton(Loc.Pick("展开", "Open"), MakeBrush("#2C2618"), AccentGold);
             expandBtn.FontSize = 11;
             expandBtn.Padding = new Thickness(8, 2, 8, 2);
             expandBtn.Click += (s, e) => { _isCapsule = false; ApplyWindowMode(true); };
@@ -501,7 +502,9 @@ namespace AtsHelper
             }
             capLeft.Children.Add(new TextBlock
             {
-                Text = this.Icon != null ? "风暴助手 (Alt+Q)" : "⚡ 风暴助手 (Alt+Q)",
+                Text = this.Icon != null
+                    ? Loc.Pick("风暴助手 (Alt+Q)", "AtS Helper (Alt+Q)")
+                    : Loc.Pick("⚡ 风暴助手 (Alt+Q)", "⚡ AtS Helper (Alt+Q)"),
                 Foreground = AccentGold,
                 FontWeight = FontWeights.Bold,
                 FontSize = 12,
@@ -510,6 +513,68 @@ namespace AtsHelper
             dp.Children.Add(capLeft);
             brd.Child = dp;
             return brd;
+        }
+
+        private void SwitchLanguage(string newLang)
+        {
+            Loc.CurrentLang = Loc.Normalize(newLang);
+            _settings.Language = Loc.CurrentLang;
+            LifecycleManager.SaveSettings(_settings);
+
+            double prevL = Left, prevT = Top, prevW = Width, prevH = Height;
+            int prevTab = _tabs != null ? _tabs.SelectedIndex : 0;
+            string prevFocusType = _flowchartView != null ? _flowchartView.FocusType : "Good";
+            string prevFocusId = _flowchartView != null ? _flowchartView.FocusId : "[Crafting] Flour";
+            bool prevRetVis = _flowchartView != null && _flowchartView.IsReturnButtonVisible;
+            if (!_isCapsule && prevW >= 300 && prevH >= 300)
+            {
+                if (_isMiniHud) { _miniWidth = prevW; _miniHeight = prevH; }
+                else { _fullWidth = prevW; _fullHeight = prevH; }
+            }
+
+            Title = Loc.Pick("风暴之城 决策助手 v" + _db.GameVersion + " (Alt+Q 呼出/隐藏)", "Against the Storm Helper v" + _db.GameVersion + " (Alt+Q Toggle)");
+            BuildUI();
+            if (_flowchartView != null)
+            {
+                _flowchartView.SetReturnButtonVisible(prevRetVis);
+                _flowchartView.FocusOn(prevFocusType, prevFocusId, _ctx);
+            }
+            if (_tabs != null && prevTab >= 0 && prevTab < _tabs.Items.Count)
+                _tabs.SelectedIndex = prevTab;
+
+            ApplyWindowMode(false);
+            Left = prevL;
+            Top = prevT;
+
+            if (_activeOcrDialog != null && _activeOcrDialog.Cards.Count > 0)
+            {
+                string names = string.Join(" / ", _activeOcrDialog.Cards.Select(c => c.DisplayTitle));
+                _liveSyncLabel = Loc.Pick("👁️ 画面实时同步: ", "👁️ Live OCR: ") + names;
+            }
+            if (_lastCommittedAutoPick != null && DateTime.UtcNow < _autoPickBannerUntilUtc)
+            {
+                string kindName = _lastCommittedAutoPick.Kind == RecognizedDialogKind.Blueprints ? Loc.Pick("蓝图", "Blueprint")
+                    : (_lastCommittedAutoPick.Kind == RecognizedDialogKind.Cornerstones ? Loc.Pick("基石", "Cornerstone") : Loc.Pick("指令", "Order"));
+                string pickName = Loc.Pick(_lastCommittedAutoPick.TitleZh, !string.IsNullOrEmpty(_lastCommittedAutoPick.TitleEn) ? _lastCommittedAutoPick.TitleEn : _lastCommittedAutoPick.TitleZh);
+                _autoPickBannerText = Loc.Pick("✅ 已自动记入" + kindName + "：【" + pickName + "】", "✅ Auto-picked " + kindName + ": [" + pickName + "]");
+            }
+            if (_statusText != null)
+            {
+                if (!string.IsNullOrEmpty(_liveSyncLabel))
+                {
+                    _statusText.Text = _liveSyncLabel;
+                    _statusText.Foreground = AccentGold;
+                }
+                else if (_ctx != null && _ctx.IsFromSave)
+                {
+                    _statusText.Text = Loc.Pick("🟢 已同步 Save.save · ", "🟢 Synced Save.save · ") + _ctx.SyncTime.ToString("HH:mm:ss");
+                    _statusText.Foreground = AccentGreen;
+                }
+            }
+
+            UpdateGameLinkBadge();
+            RenderAll();
+            ApplyTextShadowDeep(_outerBorder);
         }
 
         private Border BuildTitleBar()
@@ -543,15 +608,15 @@ namespace AtsHelper
             DockPanel.SetDock(rightBtns, Dock.Right);
 
             // Opacity slider + label
-            rightBtns.Children.Add(new TextBlock { Text = "背景", FontSize = 11, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 2, 0) });
+            rightBtns.Children.Add(new TextBlock { Text = Loc.Pick("背景", "BG"), FontSize = 11, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 2, 0) });
             _opacitySlider = new Slider
             {
                 Minimum = 0.08,
                 Maximum = 1.0,
                 Value = Math.Max(0.08, Math.Min(1.0, _settings.WindowOpacity)),
-                Width = 64,
+                Width = 58,
                 VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = "拖动调整背景不透明度（文字始终保持清晰，类似直播姬弹幕窗）"
+                ToolTip = Loc.Pick("拖动调整背景不透明度（文字始终保持清晰，类似直播姬弹幕窗）", "Adjust background opacity (text remains 100% opaque & crisp)")
             };
             _opacitySlider.ValueChanged += (s, e) =>
             {
@@ -569,11 +634,20 @@ namespace AtsHelper
                 Foreground = AccentGold,
                 Width = 31,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(2, 0, 4, 0)
+                Margin = new Thickness(2, 0, 3, 0)
             };
             rightBtns.Children.Add(_opacityLabel);
 
-            _hoverOpaqueBtn = MakeIconToggle("👁", _settings.HoverOpaque, "悬停高清：鼠标移开自动半透，移入自动变清晰");
+            var langBtn = MakeButton(Loc.IsEn ? "中" : "EN", BgCard, AccentGold);
+            langBtn.FontSize = 10;
+            langBtn.FontWeight = FontWeights.Bold;
+            langBtn.Padding = new Thickness(5, 2, 5, 2);
+            langBtn.Margin = new Thickness(2, 0, 0, 0);
+            langBtn.ToolTip = Loc.Pick("切换界面语言为英文 (Switch to English)", "Switch UI language to Simplified Chinese (切换中文)");
+            langBtn.Click += (s, e) => SwitchLanguage(Loc.IsEn ? "zh" : "en");
+            rightBtns.Children.Add(langBtn);
+
+            _hoverOpaqueBtn = MakeIconToggle("👁", _settings.HoverOpaque, Loc.Pick("悬停高清：鼠标移开自动半透，移入自动变清晰", "Hover Opaque: semi-transparent until hovered"));
             _hoverOpaqueBtn.Click += (s, e) =>
             {
                 _settings.HoverOpaque = _hoverOpaqueBtn.IsChecked == true;
@@ -581,7 +655,7 @@ namespace AtsHelper
             };
             rightBtns.Children.Add(_hoverOpaqueBtn);
 
-            _topmostBtn = MakeIconToggle("📌", _settings.Topmost, "窗口始终置顶悬浮在游戏上方 (Alt+Q 呼出/隐藏)");
+            _topmostBtn = MakeIconToggle("📌", _settings.Topmost, Loc.Pick("窗口始终置顶悬浮在游戏上方 (Alt+Q 呼出/隐藏)", "Keep window always on top (Alt+Q to toggle)"));
             _topmostBtn.Click += (s, e) =>
             {
                 this.Topmost = _topmostBtn.IsChecked == true;
@@ -594,7 +668,7 @@ namespace AtsHelper
             _modeSwitchBtn.FontSize = 11.5;
             _modeSwitchBtn.Padding = new Thickness(6, 2, 6, 2);
             _modeSwitchBtn.Margin = new Thickness(3, 0, 0, 0);
-            _modeSwitchBtn.ToolTip = "一键切换：极简悬浮 HUD ↔ 完整工作台（含思维导图/全景体检）";
+            _modeSwitchBtn.ToolTip = Loc.Pick("一键切换：极简悬浮 HUD ↔ 完整工作台（含思维导图/全景体检）", "Switch mode: Mini HUD ↔ Full Workbench (Flowchart & Settlement Health)");
             _modeSwitchBtn.Click += (s, e) =>
             {
                 _isMiniHud = !_isMiniHud;
@@ -609,7 +683,7 @@ namespace AtsHelper
             capBtn.FontSize = 11;
             capBtn.Padding = new Thickness(6, 2, 6, 2);
             capBtn.Margin = new Thickness(3, 0, 0, 0);
-            capBtn.ToolTip = "折叠为顶角迷你小胶囊";
+            capBtn.ToolTip = Loc.Pick("折叠为顶角迷你小胶囊", "Collapse to mini capsule");
             capBtn.Click += (s, e) => { _isCapsule = true; ApplyWindowMode(true); };
             rightBtns.Children.Add(capBtn);
 
@@ -617,7 +691,7 @@ namespace AtsHelper
             closeBtn.FontSize = 11;
             closeBtn.Padding = new Thickness(6, 2, 6, 2);
             closeBtn.Margin = new Thickness(3, 0, 0, 0);
-            closeBtn.ToolTip = "关闭助手";
+            closeBtn.ToolTip = Loc.Pick("关闭助手", "Close Helper");
             closeBtn.Click += (s, e) => { LifecycleManager.SaveSettings(_settings); Close(); };
             rightBtns.Children.Add(closeBtn);
 
@@ -632,7 +706,7 @@ namespace AtsHelper
             }
             leftInfo.Children.Add(new TextBlock
             {
-                Text = this.Icon != null ? "风暴助手" : "⚡ 风暴助手",
+                Text = this.Icon != null ? Loc.Pick("风暴助手", "AtS Helper") : Loc.Pick("⚡ 风暴助手", "⚡ AtS Helper"),
                 FontSize = 12.5,
                 FontWeight = FontWeights.Bold,
                 Foreground = AccentGold,
@@ -716,21 +790,21 @@ namespace AtsHelper
             var refBtn = MakeButton("🔄", BgCard, TextPrimary);
             refBtn.FontSize = 11;
             refBtn.Padding = new Thickness(6, 1, 6, 1);
-            refBtn.ToolTip = "立即刷新存档并强制重新识别当前游戏画面";
+            refBtn.ToolTip = Loc.Pick("立即刷新存档并强制重新识别当前游戏画面", "Refresh save file & force live screen scan");
             refBtn.Click += (s, e) => { ReloadSaveAsync(true); TriggerScreenScan(true); };
             DockPanel.SetDock(refBtn, Dock.Right);
             statRow.Children.Add(refBtn);
 
-            _miniStatusText = new TextBlock { Text = "加载中...", FontSize = 11, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            _miniStatusText = new TextBlock { Text = Loc.Pick("加载中...", "Loading..."), FontSize = 11, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             statRow.Children.Add(_miniStatusText);
             dock.Children.Add(statRow);
 
             // 3 Core Decision Tab Pills
             var tabRow = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, 0, 6) };
             DockPanel.SetDock(tabRow, Dock.Top);
-            _miniTabBp = MakeMiniTabButton("🏗️ 蓝图", 0);
-            _miniTabEff = MakeMiniTabButton("💎 基石/商", 1);
-            _miniTabOrd = MakeMiniTabButton("📜 指令", 2);
+            _miniTabBp = MakeMiniTabButton(Loc.Pick("🏗️ 蓝图", "🏗️ Blueprints"), 0);
+            _miniTabEff = MakeMiniTabButton(Loc.Pick("💎 基石/商", "💎 Perks"), 1);
+            _miniTabOrd = MakeMiniTabButton(Loc.Pick("📜 指令", "📜 Orders"), 2);
             tabRow.Children.Add(_miniTabBp);
             tabRow.Children.Add(_miniTabEff);
             tabRow.Children.Add(_miniTabOrd);
@@ -740,7 +814,7 @@ namespace AtsHelper
             var searchStack = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
             DockPanel.SetDock(searchStack, Dock.Top);
             var sr = new DockPanel();
-            var clrBtn = MakeButton("清空", BgCard, TextMuted);
+            var clrBtn = MakeButton(Loc.Pick("清空", "Clear"), BgCard, TextMuted);
             clrBtn.FontSize = 10.5;
             clrBtn.Padding = new Thickness(6, 2, 6, 2);
             clrBtn.Margin = new Thickness(4, 0, 0, 0);
@@ -754,7 +828,7 @@ namespace AtsHelper
             DockPanel.SetDock(clrBtn, Dock.Right);
             sr.Children.Add(clrBtn);
 
-            _miniSearchBox = MakeSearchBox("添加候选项（中文/英文/物资名）...");
+            _miniSearchBox = MakeSearchBox(Loc.Pick("添加候选项（中文/英文/物资名）...", "Add candidate (name / good)..."));
             _miniSearchBox.FontSize = 11.5;
             _miniSearchBox.Padding = new Thickness(6, 4, 6, 4);
             _miniSearchBox.TextChanged += (s, e) => UpdateMiniSearch();
@@ -836,7 +910,7 @@ namespace AtsHelper
         private void UpdateMiniSearch()
         {
             string q = (_miniSearchBox.Text ?? "").Trim();
-            if (q.Length == 0 || q.StartsWith("添加候选项"))
+            if (q.Length == 0 || q.StartsWith("添加候选项") || q.StartsWith("Add candidate"))
             {
                 _miniSearchResults.Visibility = Visibility.Collapsed;
                 return;
@@ -848,24 +922,26 @@ namespace AtsHelper
             {
                 foreach (var b in _db.Buildings.Where(x => x.IsActive && (
                     x.ZhName.ToLowerInvariant().Contains(ql) || x.EnName.ToLowerInvariant().Contains(ql)
-                    || x.Recipes.Any(r => _db.GoodZh(r.OutputGoodId).ToLowerInvariant().Contains(ql))
+                    || x.Recipes.Any(r => _db.GoodZh(r.OutputGoodId).ToLowerInvariant().Contains(ql) || _db.GoodEn(r.OutputGoodId).ToLowerInvariant().Contains(ql))
                 )).Take(10))
                 {
-                    _miniSearchResults.Items.Add(new ListBoxItem { Content = "[" + b.KindZh + "] " + b.ZhName, Tag = b.Id, Foreground = TextPrimary, Padding = new Thickness(5, 3, 5, 3) });
+                    _miniSearchResults.Items.Add(new ListBoxItem { Content = "[" + b.KindName + "] " + b.DisplayName, Tag = b.Id, Foreground = TextPrimary, Padding = new Thickness(5, 3, 5, 3) });
                 }
             }
             else if (_miniTabIndex == 1)
             {
-                foreach (var ef in _db.Effects.Where(x => !string.IsNullOrEmpty(x.ZhName) && (x.ZhName.ToLowerInvariant().Contains(ql) || (x.DescZh ?? "").ToLowerInvariant().Contains(ql))).OrderByDescending(x => x.Rarity).Take(10))
+                foreach (var ef in _db.Effects.Where(x => (!string.IsNullOrEmpty(x.ZhName) || !string.IsNullOrEmpty(x.EnName)) && (
+                    x.ZhName.ToLowerInvariant().Contains(ql) || (x.EnName ?? "").ToLowerInvariant().Contains(ql)
+                    || (x.DescZh ?? "").ToLowerInvariant().Contains(ql) || (x.DescEn ?? "").ToLowerInvariant().Contains(ql))).OrderByDescending(x => x.Rarity).Take(10))
                 {
-                    _miniSearchResults.Items.Add(new ListBoxItem { Content = ef.ZhName, Tag = ef.Id, Foreground = TextPrimary, Padding = new Thickness(5, 3, 5, 3) });
+                    _miniSearchResults.Items.Add(new ListBoxItem { Content = ef.DisplayName, Tag = ef.Id, Foreground = TextPrimary, Padding = new Thickness(5, 3, 5, 3) });
                 }
             }
             else
             {
-                foreach (var o in _db.Orders.Where(x => x.ZhName.ToLowerInvariant().Contains(ql) || x.Id.ToLowerInvariant().Contains(ql)).Take(10))
+                foreach (var o in _db.Orders.Where(x => x.ZhName.ToLowerInvariant().Contains(ql) || (x.EnName ?? "").ToLowerInvariant().Contains(ql) || x.Id.ToLowerInvariant().Contains(ql)).Take(10))
                 {
-                    _miniSearchResults.Items.Add(new ListBoxItem { Content = o.ZhName, Tag = o.Id, Foreground = TextPrimary, Padding = new Thickness(5, 3, 5, 3) });
+                    _miniSearchResults.Items.Add(new ListBoxItem { Content = o.DisplayName, Tag = o.Id, Foreground = TextPrimary, Padding = new Thickness(5, 3, 5, 3) });
                 }
             }
             _miniSearchResults.Visibility = _miniSearchResults.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -890,9 +966,9 @@ namespace AtsHelper
                 tabs[i].Foreground = active ? AccentGold : TextMuted;
             }
 
-            string baseStatus = _db.BiomeZh(_ctx.BiomeId) + " Y" + _ctx.Year + _ctx.SeasonZh
-                + " · 敌意Lv." + _ctx.HostilityLevel
-                + (_ctx.ActiveRelics.Count > 0 ? " · 事件" + _ctx.ActiveRelics.Count : "");
+            string baseStatus = _db.BiomeName(_ctx.BiomeId) + " Y" + _ctx.Year + " " + _ctx.SeasonName
+                + Loc.Pick(" · 敌意Lv.", " · Hostility ") + _ctx.HostilityLevel
+                + (_ctx.ActiveRelics.Count > 0 ? (Loc.Pick(" · 事件", " · Events ") + _ctx.ActiveRelics.Count) : "");
             if (!string.IsNullOrEmpty(_liveSyncLabel))
             {
                 _miniStatusText.Text = _liveSyncLabel;
@@ -913,7 +989,7 @@ namespace AtsHelper
                 {
                     _miniPrevPickPanel.Children.Add(new TextBlock
                     {
-                        Text = "上轮选了：",
+                        Text = Loc.Pick("上轮选了：", "Last pick: "),
                         FontSize = 10.5,
                         Foreground = AccentGold,
                         VerticalAlignment = VerticalAlignment.Center,
@@ -922,11 +998,11 @@ namespace AtsHelper
                     foreach (var prevId in _prevOcrBlueprints.ToList())
                     {
                         string capId = prevId;
-                        var pb = MakeButton("+" + _db.BuildingZh(capId), MakeBrush("#1E3A2A"), AccentGreen);
+                        var pb = MakeButton("+" + _db.BuildingName(capId), MakeBrush("#1E3A2A"), AccentGreen);
                         pb.FontSize = 10;
                         pb.Padding = new Thickness(4, 1, 4, 1);
                         pb.Margin = new Thickness(0, 0, 3, 2);
-                        pb.ToolTip = "记入本局已选蓝图并立即重算本轮评分";
+                        pb.ToolTip = Loc.Pick("记入本局已选蓝图并立即重算本轮评分", "Add to unlocked blueprints and recalculate scores");
                         pb.Click += (s, e) =>
                         {
                             _sessionTempBuildings.Add(capId);
@@ -936,7 +1012,7 @@ namespace AtsHelper
                         };
                         _miniPrevPickPanel.Children.Add(pb);
                     }
-                    var skipBtn = MakeButton("跳过", BgCard, TextMuted);
+                    var skipBtn = MakeButton(Loc.Pick("跳过", "Skip"), BgCard, TextMuted);
                     skipBtn.FontSize = 10;
                     skipBtn.Padding = new Thickness(4, 1, 4, 1);
                     skipBtn.Margin = new Thickness(0, 0, 0, 2);
@@ -956,7 +1032,7 @@ namespace AtsHelper
                         VerticalAlignment = VerticalAlignment.Center,
                         Margin = new Thickness(0, 0, 5, 1)
                     });
-                    var undoBtn = MakeButton("撤销", BgCard, TextMuted);
+                    var undoBtn = MakeButton(Loc.Pick("撤销", "Undo"), BgCard, TextMuted);
                     undoBtn.FontSize = 10;
                     undoBtn.Padding = new Thickness(4, 1, 4, 1);
                     undoBtn.Click += (s, e) =>
@@ -1002,7 +1078,7 @@ namespace AtsHelper
                 var evals = _bpCandidates.Select(id => _engine.EvaluateBuilding(id, _ctx)).OrderByDescending(e => e.TotalScore).ToList();
                 if (evals.Count == 0)
                 {
-                    _miniCardsPanel.Children.Add(MakeMiniEmpty("暂无候选蓝图，在上方搜索添加。"));
+                    _miniCardsPanel.Children.Add(MakeMiniEmpty(Loc.Pick("暂无候选蓝图，在上方搜索添加。", "No blueprint candidates. Search above to add.")));
                     return;
                 }
                 foreach (var ev in evals)
@@ -1021,7 +1097,7 @@ namespace AtsHelper
                     foreach (var oe in _ctx.VisitingTrader.OfferedEffects.Where(x => !x.Sold))
                     {
                         EffectInfo ei;
-                        string lbl = _db.EffectsById.TryGetValue(oe.EffectId, out ei) ? ei.ZhName : oe.EffectId;
+                        string lbl = _db.EffectsById.TryGetValue(oe.EffectId, out ei) ? ei.DisplayName : oe.EffectId;
                         string cap = oe.EffectId;
                         var b = MakeButton("🛒" + lbl, MakeBrush("#252217"), AccentGold);
                         b.FontSize = 10.5;
@@ -1036,7 +1112,7 @@ namespace AtsHelper
                 var evals = _effCandidates.Select(id => _engine.EvaluateEffect(id, _ctx)).OrderByDescending(e => e.TotalScore).ToList();
                 if (evals.Count == 0)
                 {
-                    _miniCardsPanel.Children.Add(MakeMiniEmpty("暂无候选基石，上方搜索或点商人特权。"));
+                    _miniCardsPanel.Children.Add(MakeMiniEmpty(Loc.Pick("暂无候选基石，上方搜索或点商人特权。", "No cornerstone candidates. Search above or click a trader perk.")));
                     return;
                 }
                 foreach (var ev in evals)
@@ -1072,7 +1148,7 @@ namespace AtsHelper
                     foreach (var ao in _ctx.Orders.Where(o => o.Picked && !o.Completed && !o.Failed).Take(4))
                     {
                         var ev = _engine.EvaluateOrder(ao.ModelId, ao.Rewards, _ctx);
-                        ev.Subtitle = "进行中";
+                        ev.Subtitle = Loc.Pick("进行中", "Active");
                         orderItems.Add(ev);
                         shownOrderIds.Add(ao.ModelId);
                     }
@@ -1080,13 +1156,13 @@ namespace AtsHelper
                     {
                         if (shownOrderIds.Contains(moid)) continue;
                         var ev = _engine.EvaluateOrder(moid, null, _ctx);
-                        ev.Subtitle = "进行中 · 已自动记入";
+                        ev.Subtitle = Loc.Pick("进行中 · 已自动记入", "Active · Auto-picked");
                         orderItems.Add(ev);
                     }
                 }
                 if (orderItems.Count == 0)
                 {
-                    _miniCardsPanel.Children.Add(MakeMiniEmpty("暂无待选指令，上方搜索指令名。"));
+                    _miniCardsPanel.Children.Add(MakeMiniEmpty(Loc.Pick("暂无待选指令，上方搜索指令名。", "No pending orders. Search order name above.")));
                     return;
                 }
                 foreach (var ev in orderItems.OrderByDescending(x => x.TotalScore))
@@ -1128,17 +1204,17 @@ namespace AtsHelper
             DockPanel.SetDock(rightActions, Dock.Right);
             if (isBuilding && onMap != null)
             {
-                var mb = MakeButton("导图", BgCard, AccentGold);
+                var mb = MakeButton(Loc.Pick("导图", "Map"), BgCard, AccentGold);
                 mb.FontSize = 10; mb.Padding = new Thickness(5, 1, 5, 1); mb.Margin = new Thickness(2, 0, 0, 0);
-                mb.ToolTip = "打开产业链思维导图/流程图";
+                mb.ToolTip = Loc.Pick("打开产业链思维导图/流程图", "Open Supply-Chain Flowchart");
                 mb.Click += (s, e) => onMap();
                 rightActions.Children.Add(mb);
             }
             if (onPick != null)
             {
-                var pb = MakeButton("选", MakeBrush("#1E3A2A"), AccentGreen);
+                var pb = MakeButton(Loc.Pick("选", "Pick"), MakeBrush("#1E3A2A"), AccentGreen);
                 pb.FontSize = 10; pb.Padding = new Thickness(5, 1, 5, 1); pb.Margin = new Thickness(2, 0, 0, 0);
-                pb.ToolTip = "选定记入本局并重算";
+                pb.ToolTip = Loc.Pick("选定记入本局并重算", "Record as picked and recalculate");
                 pb.Click += (s, e) => onPick();
                 rightActions.Children.Add(pb);
             }
@@ -1165,7 +1241,7 @@ namespace AtsHelper
 
             r1.Children.Add(new TextBlock
             {
-                Text = ev.Title + (ev.IsBrokenChain ? " (断链)" : ""),
+                Text = ev.Title + (ev.IsBrokenChain ? Loc.Pick(" (断链)", " (Broken)") : ""),
                 FontSize = 13.5,
                 FontWeight = FontWeights.Bold,
                 Foreground = TextPrimary,
@@ -1239,14 +1315,14 @@ namespace AtsHelper
             var barDp = new DockPanel();
             var btns = new StackPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(btns, Dock.Right);
-            var refBtn = MakeButton("🔄 刷新存档", BgCard, TextPrimary);
+            var refBtn = MakeButton(Loc.Pick("🔄 刷新存档", "🔄 Refresh"), BgCard, TextPrimary);
             refBtn.Click += (s, e) => { ReloadSaveAsync(true); TriggerScreenScan(true); };
             btns.Children.Add(refBtn);
-            var pickBtn = MakeButton("📂 选存档", BgCard, TextMuted);
+            var pickBtn = MakeButton(Loc.Pick("📂 选存档", "📂 Save File"), BgCard, TextMuted);
             pickBtn.Margin = new Thickness(6, 0, 0, 0);
             pickBtn.Click += OnChooseSaveFile;
             btns.Children.Add(pickBtn);
-            _autoToggleBtn = MakeToggle("⚡ 随游戏启停", LifecycleManager.IsAutoStartRegistered());
+            _autoToggleBtn = MakeToggle(Loc.Pick("⚡ 随游戏启停", "⚡ Auto-Launch"), LifecycleManager.IsAutoStartRegistered());
             _autoToggleBtn.Margin = new Thickness(6, 0, 0, 0);
             _autoToggleBtn.Click += (s, e) =>
             {
@@ -1260,7 +1336,7 @@ namespace AtsHelper
             btns.Children.Add(_autoToggleBtn);
             barDp.Children.Add(btns);
 
-            _statusText = new TextBlock { Text = "正在初始化...", FontSize = 12, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center };
+            _statusText = new TextBlock { Text = Loc.Pick("正在初始化...", "Initializing..."), FontSize = 12, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center };
             barDp.Children.Add(_statusText);
             bar.Child = barDp;
             dock.Children.Add(bar);
@@ -1294,9 +1370,9 @@ namespace AtsHelper
 
             // Tabs
             _tabs = new TabControl { Background = BgDark, BorderThickness = new Thickness(0), Margin = new Thickness(8, 6, 8, 8) };
-            _tabs.Items.Add(CreateTab("🏗️ 蓝图决策", BuildBlueprintTab()));
-            _tabs.Items.Add(CreateTab("💎 基石与商人", BuildEffectTab()));
-            _tabs.Items.Add(CreateTab("📜 女王指令", BuildOrderTab()));
+            _tabs.Items.Add(CreateTab(Loc.Pick("🏗️ 蓝图决策", "🏗️ Blueprints"), BuildBlueprintTab()));
+            _tabs.Items.Add(CreateTab(Loc.Pick("💎 基石与商人", "💎 Cornerstones & Trader"), BuildEffectTab()));
+            _tabs.Items.Add(CreateTab(Loc.Pick("📜 女王指令", "📜 Queen's Orders"), BuildOrderTab()));
 
             _flowchartView = new ChainFlowchartView(_db, _engine, () =>
             {
@@ -1306,8 +1382,8 @@ namespace AtsHelper
                 LifecycleManager.SaveSettings(_settings);
                 ApplyWindowMode(true);
             });
-            _tabs.Items.Add(CreateTab("🔗 产业链思维导图", _flowchartView));
-            _tabs.Items.Add(CreateTab("🧭 全景局势与体检", BuildHealthTab()));
+            _tabs.Items.Add(CreateTab(Loc.Pick("🔗 产业链思维导图", "🔗 Supply-Chain Flowchart"), _flowchartView));
+            _tabs.Items.Add(CreateTab(Loc.Pick("🧭 全景局势与体检", "🧭 Settlement Overview"), BuildHealthTab()));
             _tabs.SelectionChanged += (s, e) =>
             {
                 if (_isMiniHud || _isCapsule || _ctx == null) return;
@@ -1338,11 +1414,11 @@ namespace AtsHelper
             var row = new DockPanel();
             var qBtns = new StackPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(qBtns, Dock.Right);
-            var clr = MakeButton("清空对比", BgCard, TextMuted);
+            var clr = MakeButton(Loc.Pick("清空对比", "Clear All"), BgCard, TextMuted);
             clr.Margin = new Thickness(6, 0, 0, 0);
             clr.Click += (s, e) => { _bpCandidates.Clear(); RenderAll(); };
             qBtns.Children.Add(clr);
-            var demo = MakeButton("示例: 面包店 vs 磨坊", MakeBrush("#2C2618"), AccentGold);
+            var demo = MakeButton(Loc.Pick("示例: 面包店 vs 磨坊", "Demo: Bakery vs Mill"), MakeBrush("#2C2618"), AccentGold);
             demo.Margin = new Thickness(6, 0, 0, 0);
             demo.Click += (s, e) =>
             {
@@ -1353,7 +1429,7 @@ namespace AtsHelper
             qBtns.Children.Add(demo);
             row.Children.Add(qBtns);
 
-            _bpSearchBox = MakeSearchBox("搜索建筑名（中文/英文）或产出物资（如：面粉、饼干、木板、工具）...");
+            _bpSearchBox = MakeSearchBox(Loc.Pick("搜索建筑名（中文/英文）或产出物资（如：面粉、饼干、木板、工具）...", "Search building name or produced good (e.g., Flour, Biscuits, Planks, Tools)..."));
             _bpSearchBox.TextChanged += (s, e) => UpdateBlueprintSearch();
             row.Children.Add(_bpSearchBox);
             top.Children.Add(row);
@@ -1372,7 +1448,7 @@ namespace AtsHelper
                 }
             };
             top.Children.Add(_bpSearchResults);
-            _bpHintText = new TextBlock { Text = "提示：输入物资名（如“面粉”）可搜出所有产面粉建筑；点击「查看产业链思维导图」可直观查看上下游流程图。", FontSize = 11.5, Foreground = TextMuted, Margin = new Thickness(0, 4, 0, 0) };
+            _bpHintText = new TextBlock { Text = Loc.Pick("提示：输入物资名（如“面粉”）可搜出所有产面粉建筑；点击「查看产业链思维导图」可直观查看上下游流程图。", "Tip: Type a good name (e.g., Flour) to find all producers; click View Flowchart to inspect chains."), FontSize = 11.5, Foreground = TextMuted, Margin = new Thickness(0, 4, 0, 0) };
             top.Children.Add(_bpHintText);
             dock.Children.Add(top);
 
@@ -1386,12 +1462,15 @@ namespace AtsHelper
         private void UpdateBlueprintSearch()
         {
             string q = (_bpSearchBox.Text ?? "").Trim();
-            if (q.Length == 0 || q.StartsWith("搜索建筑名")) { _bpSearchResults.Visibility = Visibility.Collapsed; return; }
+            if (q.Length == 0 || q.StartsWith("搜索建筑名") || q.StartsWith("Search building")) { _bpSearchResults.Visibility = Visibility.Collapsed; return; }
             string ql = q.ToLowerInvariant();
             _bpSearchResults.Items.Clear();
-            foreach (var b in _db.Buildings.Where(x => x.IsActive && (x.ZhName.ToLowerInvariant().Contains(ql) || x.EnName.ToLowerInvariant().Contains(ql) || x.Recipes.Any(r => _db.GoodZh(r.OutputGoodId).ToLowerInvariant().Contains(ql)))).Take(16))
+            foreach (var b in _db.Buildings.Where(x => x.IsActive && (
+                x.ZhName.ToLowerInvariant().Contains(ql) || x.EnName.ToLowerInvariant().Contains(ql)
+                || x.Recipes.Any(r => _db.GoodZh(r.OutputGoodId).ToLowerInvariant().Contains(ql) || _db.GoodEn(r.OutputGoodId).ToLowerInvariant().Contains(ql)))).Take(16))
             {
-                _bpSearchResults.Items.Add(new ListBoxItem { Content = "[" + b.KindZh + "] " + b.ZhName + " (" + b.EnName + ")", Tag = b.Id, Foreground = TextPrimary, Padding = new Thickness(6, 3, 6, 3) });
+                string label = Loc.IsEn ? ("[" + b.KindEn + "] " + b.EnName) : ("[" + b.KindZh + "] " + b.ZhName + " (" + b.EnName + ")");
+                _bpSearchResults.Items.Add(new ListBoxItem { Content = label, Tag = b.Id, Foreground = TextPrimary, Padding = new Thickness(6, 3, 6, 3) });
             }
             _bpSearchResults.Visibility = _bpSearchResults.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -1418,12 +1497,12 @@ namespace AtsHelper
             _traderPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
             top.Children.Add(_traderPanel);
             var row = new DockPanel();
-            var clr = MakeButton("清空对比", BgCard, TextMuted);
+            var clr = MakeButton(Loc.Pick("清空对比", "Clear All"), BgCard, TextMuted);
             clr.Margin = new Thickness(6, 0, 0, 0);
             clr.Click += (s, e) => { _effCandidates.Clear(); RenderAll(); };
             DockPanel.SetDock(clr, Dock.Right);
             row.Children.Add(clr);
-            _effSearchBox = MakeSearchBox("搜索基石/增益中文名、英文名或关键词...");
+            _effSearchBox = MakeSearchBox(Loc.Pick("搜索基石/增益中文名、英文名或关键词...", "Search cornerstone/perk name or keyword..."));
             _effSearchBox.TextChanged += (s, e) => UpdateEffectSearch();
             row.Children.Add(_effSearchBox);
             top.Children.Add(row);
@@ -1452,12 +1531,15 @@ namespace AtsHelper
         private void UpdateEffectSearch()
         {
             string q = (_effSearchBox.Text ?? "").Trim();
-            if (q.Length == 0 || q.StartsWith("搜索基石/")) { _effSearchResults.Visibility = Visibility.Collapsed; return; }
+            if (q.Length == 0 || q.StartsWith("搜索基石/") || q.StartsWith("Search cornerstone")) { _effSearchResults.Visibility = Visibility.Collapsed; return; }
             string ql = q.ToLowerInvariant();
             _effSearchResults.Items.Clear();
-            foreach (var ef in _db.Effects.Where(x => !string.IsNullOrEmpty(x.ZhName) && (x.ZhName.ToLowerInvariant().Contains(ql) || (x.DescZh ?? "").ToLowerInvariant().Contains(ql))).OrderByDescending(x => x.Rarity).Take(16))
+            foreach (var ef in _db.Effects.Where(x => (!string.IsNullOrEmpty(x.ZhName) || !string.IsNullOrEmpty(x.EnName)) && (
+                x.ZhName.ToLowerInvariant().Contains(ql) || (x.EnName ?? "").ToLowerInvariant().Contains(ql)
+                || (x.DescZh ?? "").ToLowerInvariant().Contains(ql) || (x.DescEn ?? "").ToLowerInvariant().Contains(ql))).OrderByDescending(x => x.Rarity).Take(16))
             {
-                _effSearchResults.Items.Add(new ListBoxItem { Content = ef.ZhName + " (" + ef.EnName + ")", Tag = ef.Id, Foreground = TextPrimary, Padding = new Thickness(6, 3, 6, 3) });
+                string label = Loc.IsEn ? ef.DisplayName : (ef.ZhName + " (" + ef.EnName + ")");
+                _effSearchResults.Items.Add(new ListBoxItem { Content = label, Tag = ef.Id, Foreground = TextPrimary, Padding = new Thickness(6, 3, 6, 3) });
             }
             _effSearchResults.Visibility = _effSearchResults.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -1469,11 +1551,11 @@ namespace AtsHelper
             if (_ctx.VisitingTrader != null && _ctx.VisitingTrader.IsArrived)
             {
                 var wp = new WrapPanel();
-                wp.Children.Add(new TextBlock { Text = "🛒 " + _ctx.VisitingTrader.TraderName + "：", Foreground = AccentGold, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+                wp.Children.Add(new TextBlock { Text = "🛒 " + _ctx.VisitingTrader.TraderName + Loc.Pick("：", ": "), Foreground = AccentGold, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
                 foreach (var oe in _ctx.VisitingTrader.OfferedEffects.Where(x => !x.Sold))
                 {
                     EffectInfo ei;
-                    string lbl = _db.EffectsById.TryGetValue(oe.EffectId, out ei) ? ei.ZhName : oe.EffectId;
+                    string lbl = _db.EffectsById.TryGetValue(oe.EffectId, out ei) ? ei.DisplayName : oe.EffectId;
                     string cap = oe.EffectId;
                     var b = MakeButton(lbl, BgCard, TextPrimary);
                     b.Margin = new Thickness(0, 0, 5, 3);
@@ -1496,15 +1578,18 @@ namespace AtsHelper
             var dock = new DockPanel { Margin = new Thickness(4) };
             var top = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
             DockPanel.SetDock(top, Dock.Top);
-            _orderSearchBox = MakeSearchBox("搜索女王指令名称...");
+            _orderSearchBox = MakeSearchBox(Loc.Pick("搜索女王指令名称...", "Search Queen's Order name..."));
             _orderSearchBox.TextChanged += (s, e) =>
             {
                 string q = (_orderSearchBox.Text ?? "").Trim();
-                if (q.Length == 0 || q.StartsWith("搜索女王指令")) { _orderSearchResults.Visibility = Visibility.Collapsed; return; }
+                if (q.Length == 0 || q.StartsWith("搜索女王指令") || q.StartsWith("Search Queen's Order")) { _orderSearchResults.Visibility = Visibility.Collapsed; return; }
                 string ql = q.ToLowerInvariant();
                 _orderSearchResults.Items.Clear();
-                foreach (var o in _db.Orders.Where(x => x.ZhName.ToLowerInvariant().Contains(ql) || x.Id.ToLowerInvariant().Contains(ql)).Take(16))
-                    _orderSearchResults.Items.Add(new ListBoxItem { Content = o.ZhName + " (" + o.Id + ")", Tag = o.Id, Foreground = TextPrimary });
+                foreach (var o in _db.Orders.Where(x => x.ZhName.ToLowerInvariant().Contains(ql) || (x.EnName ?? "").ToLowerInvariant().Contains(ql) || x.Id.ToLowerInvariant().Contains(ql)).Take(16))
+                {
+                    string label = Loc.IsEn ? o.DisplayName : (o.ZhName + " (" + o.Id + ")");
+                    _orderSearchResults.Items.Add(new ListBoxItem { Content = label, Tag = o.Id, Foreground = TextPrimary });
+                }
                 _orderSearchResults.Visibility = _orderSearchResults.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             };
             top.Children.Add(_orderSearchBox);
@@ -1549,7 +1634,7 @@ namespace AtsHelper
             {
                 if (pickedIds.Contains(moid)) continue;
                 var ev = _engine.EvaluateOrder(moid, null, _ctx);
-                ev.Subtitle = "进行中 · 已自动记入";
+                ev.Subtitle = Loc.Pick("进行中 · 已自动记入", "Active · Auto-picked");
                 _orderCardsPanel.Children.Add(BuildEvalCard(ev, 395, null, null, null));
             }
         }
@@ -1571,40 +1656,40 @@ namespace AtsHelper
             bool hasBiome = _db.BiomesById.TryGetValue(_ctx.BiomeId ?? "", out curBiome);
             if ((hasBiome && curBiome.BiomeEffects.Count > 0) || _ctx.MapModifierIds.Count > 0)
             {
-                _healthPanel.Children.Add(MakeSectionHeader("🗺️ 当前地图生态特性与世界地图修正", AccentGold));
+                _healthPanel.Children.Add(MakeSectionHeader(Loc.Pick("🗺️ 当前地图生态特性与世界地图修正", "🗺️ Biome Effects & World Map Modifiers"), AccentGold));
                 if (hasBiome)
                 {
                     foreach (var be in curBiome.BiomeEffects)
-                        _healthPanel.Children.Add(MakeInfoCard("【" + curBiome.ZhName + "】" + be.ZhName, be.DescZh, AccentBlue));
+                        _healthPanel.Children.Add(MakeInfoCard("[" + curBiome.DisplayName + "] " + be.DisplayName, be.DisplayDesc, AccentBlue));
                 }
                 foreach (var mid in _ctx.MapModifierIds)
                 {
                     EffectInfo me;
                     if (_db.EffectsById.TryGetValue(mid, out me))
-                        _healthPanel.Children.Add(MakeInfoCard("【地图修正】" + me.ZhName, me.DescZh, AccentYellow));
+                        _healthPanel.Children.Add(MakeInfoCard(Loc.Pick("【地图修正】", "[Map Mod] ") + me.DisplayName, me.DisplayDesc, AccentYellow));
                     else
-                        _healthPanel.Children.Add(MakeInfoCard("【地图修正】" + mid, "", AccentYellow));
+                        _healthPanel.Children.Add(MakeInfoCard(Loc.Pick("【地图修正】", "[Map Mod] ") + mid, "", AccentYellow));
                 }
             }
 
             if (_ctx.ActiveRelics.Count > 0 || _ctx.IsBlightActive || _ctx.EstimatedFuelMinutes < 7.0 || _ctx.FoodPerCapita < 2.2)
             {
-                _healthPanel.Children.Add(MakeSectionHeader("🚨 突发空地事件 / 废墟 / 生存危机", AccentRed));
+                _healthPanel.Children.Add(MakeSectionHeader(Loc.Pick("🚨 突发空地事件 / 废墟 / 生存危机", "🚨 Active Glade Events / Ruins / Crises"), AccentRed));
                 if (_ctx.EstimatedFuelMinutes < 7.0)
-                    _healthPanel.Children.Add(MakeInfoCard("🔥 燃料预警", "预计仅够燃烧 " + _ctx.EstimatedFuelMinutes + " 分钟", AccentRed));
+                    _healthPanel.Children.Add(MakeInfoCard(Loc.Pick("🔥 燃料预警", "🔥 Low Fuel"), Loc.Pick("预计仅够燃烧 " + _ctx.EstimatedFuelMinutes + " 分钟", "Est. ~" + _ctx.EstimatedFuelMinutes + " min remaining"), AccentRed));
                 if (_ctx.FoodPerCapita < 2.2)
-                    _healthPanel.Children.Add(MakeInfoCard("🍖 口粮预警", "人均食物仅 " + _ctx.FoodPerCapita.ToString("0.0") + " 份", AccentRed));
+                    _healthPanel.Children.Add(MakeInfoCard(Loc.Pick("🍖 口粮预警", "🍖 Low Food"), Loc.Pick("人均食物仅 " + _ctx.FoodPerCapita.ToString("0.0") + " 份", "Only " + _ctx.FoodPerCapita.ToString("0.0") + " food per villager"), AccentRed));
                 foreach (var ar in _ctx.ActiveRelics)
                 {
                     RelicInfo ri;
                     if (_db.RelicsById.TryGetValue(ar.ModelId, out ri))
                     {
                         if (!string.IsNullOrEmpty(ri.RuinBuildingId))
-                            _healthPanel.Children.Add(MakeInfoCard("🏚️ [可修复废墟] " + ri.ZhName, "请勿重复选蓝图，直接修复即可！", AccentGold));
+                            _healthPanel.Children.Add(MakeInfoCard(Loc.Pick("🏚️ [可修复废墟] ", "🏚️ [Ruin] ") + ri.DisplayName, Loc.Pick("请勿重复选蓝图，直接修复即可！", "Do not pick blueprint; rebuild directly!"), AccentGold));
                         else
                         {
-                            var paths = ri.Decisions.Select(d => d.LabelZh + ": " + string.Join(" + ", d.RequiredSlots.Select(sl => (sl.Any(ga => _ctx.GetStorage(ga.GoodId) >= ga.Amount) ? "🟢" : "🔴") + string.Join("/", sl.Select(x => _db.GoodZh(x.GoodId) + "×" + x.Amount)))));
-                            _healthPanel.Children.Add(MakeInfoCard((ri.DangerLevel >= 2 ? "[高危] " : "[事件] ") + ri.ZhName, string.Join("\n", paths), ri.DangerLevel >= 2 ? AccentRed : AccentBlue));
+                            var paths = ri.Decisions.Select(d => d.DisplayLabel + ": " + string.Join(" + ", d.RequiredSlots.Select(sl => (sl.Any(ga => _ctx.GetStorage(ga.GoodId) >= ga.Amount) ? "🟢" : "🔴") + string.Join("/", sl.Select(x => _db.GoodName(x.GoodId) + "×" + x.Amount)))));
+                            _healthPanel.Children.Add(MakeInfoCard((ri.DangerLevel >= 2 ? Loc.Pick("[高危] ", "[Danger] ") : Loc.Pick("[事件] ", "[Event] ")) + ri.DisplayName, string.Join("\n", paths), ri.DangerLevel >= 2 ? AccentRed : AccentBlue));
                         }
                     }
                 }
@@ -1612,29 +1697,38 @@ namespace AtsHelper
 
             if (_ctx.SeasonalMysteries.Count > 0)
             {
-                _healthPanel.Children.Add(MakeSectionHeader("⛈️ 天气季节与森林谜团对策（敌意 Lv." + _ctx.HostilityLevel + "）", AccentGold));
+                _healthPanel.Children.Add(MakeSectionHeader(Loc.Pick("⛈️ 天气季节与森林谜团对策（敌意 Lv." + _ctx.HostilityLevel + "）", "⛈️ Forest Mysteries (Hostility Lv." + _ctx.HostilityLevel + ")"), AccentGold));
                 foreach (var sm in _ctx.SeasonalMysteries.OrderBy(x => x.IsPositive ? 0 : 1).ThenBy(x => x.EffectiveMinHostility))
                 {
                     SeasonalEffectInfo sei;
-                    string name = _db.SeasonalEffectsById.TryGetValue(sm.ModelId, out sei) ? sei.ZhName : sm.ModelId;
-                    string desc = sei != null ? sei.DescZh : "";
-                    string reqStr = (sei != null && sei.RequiredNeedCategories.Count > 0) ? (" | 豁免需：" + string.Join("、", sei.RequiredNeedCategories.Select(c => c.Replace(" Need Category", "")))) : "";
-                    string st = sm.IsPositive ? "🟢 细雨增益" : (sm.Status == "CurrentlyActive" ? "🔴 风暴生效中" : (sm.Status == "WillTriggerInStorm" ? "🟠 入风暴即触发" : "🟢 暂安全"));
+                    string name = _db.SeasonalEffectsById.TryGetValue(sm.ModelId, out sei) ? sei.DisplayName : sm.ModelId;
+                    string desc = sei != null ? sei.DisplayDesc : "";
+                    string reqStr = (sei != null && sei.RequiredNeedCategories.Count > 0)
+                        ? (Loc.Pick(" | 豁免需：", " | Counter: ") + string.Join(Loc.Pick("、", ", "), sei.RequiredNeedCategories.Select(c => _db.NeedCategoryName(c))))
+                        : "";
+                    string st = sm.IsPositive ? Loc.Pick("🟢 细雨增益", "🟢 Drizzle Buff")
+                        : (sm.Status == "CurrentlyActive" ? Loc.Pick("🔴 风暴生效中", "🔴 Active")
+                        : (sm.Status == "WillTriggerInStorm" ? Loc.Pick("🟠 入风暴即触发", "🟠 Storm Trigger") : Loc.Pick("🟢 暂安全", "🟢 Safe")));
                     _healthPanel.Children.Add(MakeInfoCard(st + " · " + name + reqStr, desc, sm.IsPositive ? AccentGreen : (sm.Status == "Safe" ? BorderSubtle : AccentYellow)));
                 }
             }
 
             if (_ctx.RaceStates.Count > 0)
             {
-                _healthPanel.Children.Add(MakeSectionHeader("👥 种族满意度、阈值与护火者", AccentBlue));
+                _healthPanel.Children.Add(MakeSectionHeader(Loc.Pick("👥 种族满意度、阈值与护火者", "👥 Species Resolve, Thresholds & Firekeeper"), AccentBlue));
                 foreach (var kv in _ctx.RaceStates.OrderByDescending(x => x.Value.Population))
                 {
                     var rs = kv.Value;
                     RaceInfo ri;
                     _db.RacesById.TryGetValue(kv.Key, out ri);
-                    string rName = ri != null ? ri.ZhName : kv.Key;
-                    string fk = (ri != null && !string.IsNullOrEmpty(ri.FirekeeperZh)) ? ("\n" + ri.FirekeeperZh) : "";
-                    _healthPanel.Children.Add(MakeInfoCard(rName + " (×" + rs.Population + ")", "当前 " + rs.CurrentResolve.ToString("0.0") + " → 目标 " + rs.TargetResolve.ToString("0.0") + " | 阈值 " + rs.NextRepThreshold.ToString("0") + " (差 " + rs.GapToRepThreshold.ToString("0.0") + ") | 风暴预估 " + rs.ProjectedStormResolve.ToString("0.0") + fk, rs.ProjectedStormResolve <= 2 ? AccentRed : AccentGold));
+                    string rName = ri != null ? ri.DisplayName : kv.Key;
+                    string fk = (ri != null && !string.IsNullOrEmpty(ri.DisplayFirekeeper)) ? ("\n" + ri.DisplayFirekeeper) : "";
+                    _healthPanel.Children.Add(MakeInfoCard(
+                        rName + " (×" + rs.Population + ")",
+                        Loc.Pick(
+                            "当前 " + rs.CurrentResolve.ToString("0.0") + " → 目标 " + rs.TargetResolve.ToString("0.0") + " | 阈值 " + rs.NextRepThreshold.ToString("0") + " (差 " + rs.GapToRepThreshold.ToString("0.0") + ") | 风暴预估 " + rs.ProjectedStormResolve.ToString("0.0"),
+                            "Current " + rs.CurrentResolve.ToString("0.0") + " → Target " + rs.TargetResolve.ToString("0.0") + " | Threshold " + rs.NextRepThreshold.ToString("0") + " (Gap " + rs.GapToRepThreshold.ToString("0.0") + ") | Storm Est. " + rs.ProjectedStormResolve.ToString("0.0")) + fk,
+                        rs.ProjectedStormResolve <= 2 ? AccentRed : AccentGold));
                 }
             }
 
@@ -1710,14 +1804,14 @@ namespace AtsHelper
                 var br = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
                 if (onChain != null)
                 {
-                    var cb = MakeButton("🗺️ 查看思维导图", BgCard, AccentGold);
+                    var cb = MakeButton(Loc.Pick("🗺️ 查看思维导图", "🗺️ Flowchart"), BgCard, AccentGold);
                     cb.FontSize = 11.5; cb.Margin = new Thickness(0, 0, 6, 0);
                     cb.Click += (s, e) => onChain();
                     br.Children.Add(cb);
                 }
                 if (onPick != null)
                 {
-                    var pb = MakeButton("✅ 选定记入本局", MakeBrush("#1E3A2A"), AccentGreen);
+                    var pb = MakeButton(Loc.Pick("✅ 选定记入本局", "✅ Mark Picked"), MakeBrush("#1E3A2A"), AccentGreen);
                     pb.FontSize = 11.5;
                     pb.Click += (s, e) => onPick();
                     br.Children.Add(pb);
@@ -1732,24 +1826,24 @@ namespace AtsHelper
         {
             if (_contextSummaryPanel == null) return;
             _contextSummaryPanel.Children.Clear();
-            _contextSummaryPanel.Children.Add(MakePill(_ctx.IsSimulated ? "🧪 模拟模式" : "🗺️ " + _db.BiomeZh(_ctx.BiomeId), AccentGold));
-            _contextSummaryPanel.Children.Add(MakePill("第 " + _ctx.Year + " 年 · " + _ctx.SeasonZh, AccentBlue));
-            _contextSummaryPanel.Children.Add(MakePill("声望 " + _ctx.Reputation.ToString("0.0") + "/" + _ctx.ReputationToWin.ToString("0") + " · 敌意 Lv." + _ctx.HostilityLevel, _ctx.HostilityLevel >= 3 ? AccentRed : TextPrimary));
+            _contextSummaryPanel.Children.Add(MakePill(_ctx.IsSimulated ? Loc.Pick("🧪 模拟模式", "🧪 Simulated") : "🗺️ " + _db.BiomeName(_ctx.BiomeId), AccentGold));
+            _contextSummaryPanel.Children.Add(MakePill(Loc.Pick("第 " + _ctx.Year + " 年 · " + _ctx.SeasonZh, "Year " + _ctx.Year + " · " + _ctx.SeasonName), AccentBlue));
+            _contextSummaryPanel.Children.Add(MakePill(Loc.Pick("声望 ", "Rep ") + _ctx.Reputation.ToString("0.0") + "/" + _ctx.ReputationToWin.ToString("0") + Loc.Pick(" · 敌意 Lv.", " · Hostility Lv.") + _ctx.HostilityLevel, _ctx.HostilityLevel >= 3 ? AccentRed : TextPrimary));
             foreach (var kv in _ctx.RacePopulation.OrderByDescending(x => x.Value))
-                _contextSummaryPanel.Children.Add(MakePill(_db.RaceZh(kv.Key) + " ×" + kv.Value, BgCard));
-            _contextSummaryPanel.Children.Add(MakePill("肥土 " + _ctx.DiscoveredFertileSoilCount + " 格", _ctx.DiscoveredFertileSoilCount >= 6 ? AccentGreen : TextMuted));
+                _contextSummaryPanel.Children.Add(MakePill(_db.RaceName(kv.Key) + " ×" + kv.Value, BgCard));
+            _contextSummaryPanel.Children.Add(MakePill(Loc.Pick("肥土 " + _ctx.DiscoveredFertileSoilCount + " 格", "Soil " + _ctx.DiscoveredFertileSoilCount), _ctx.DiscoveredFertileSoilCount >= 6 ? AccentGreen : TextMuted));
             if (_ctx.GrassAmountRatio <= 0.01)
-                _contextSummaryPanel.Children.Add(MakePill("🚫 无肥沃土壤", AccentRed));
+                _contextSummaryPanel.Children.Add(MakePill(Loc.Pick("🚫 无肥沃土壤", "🚫 No Soil"), AccentRed));
             if (_ctx.IsOrdersBlocked)
-                _contextSummaryPanel.Children.Add(MakePill("🚫 指令已禁用", AccentRed));
+                _contextSummaryPanel.Children.Add(MakePill(Loc.Pick("🚫 指令已禁用", "🚫 No Orders"), AccentRed));
             if (_ctx.IsSpringsBlocked)
-                _contextSummaryPanel.Children.Add(MakePill("🏜️ 无间歇泉", AccentYellow));
+                _contextSummaryPanel.Children.Add(MakePill(Loc.Pick("🏜️ 无间歇泉", "🏜️ No Geysers"), AccentYellow));
             if (_ctx.IsNoGladeHostility)
-                _contextSummaryPanel.Children.Add(MakePill("🔭 开空地0敌意", AccentGreen));
+                _contextSummaryPanel.Children.Add(MakePill(Loc.Pick("🔭 开空地0敌意", "🔭 0 Glade Hostility"), AccentGreen));
             foreach (var mid in _ctx.MapModifierIds.Take(3))
             {
                 EffectInfo me;
-                string mName = _db.EffectsById.TryGetValue(mid, out me) && !string.IsNullOrEmpty(me.ZhName) ? me.ZhName : mid;
+                string mName = _db.EffectsById.TryGetValue(mid, out me) && !string.IsNullOrEmpty(me.DisplayName) ? me.DisplayName : mid;
                 _contextSummaryPanel.Children.Add(MakePill("🧩 " + mName, AccentYellow));
             }
 
@@ -1757,13 +1851,13 @@ namespace AtsHelper
             foreach (var sm in _ctx.SeasonalMysteries.Where(m => !m.IsPositive && (m.Status == "CurrentlyActive" || m.Status == "WillTriggerInStorm")))
             {
                 SeasonalEffectInfo sei;
-                string nm = _db.SeasonalEffectsById.TryGetValue(sm.ModelId, out sei) ? sei.ZhName : sm.ModelId;
-                _alertBannerPanel.Children.Add(MakePill("⛈️ 风暴谜团【" + nm + "】", AccentRed));
+                string nm = _db.SeasonalEffectsById.TryGetValue(sm.ModelId, out sei) ? sei.DisplayName : sm.ModelId;
+                _alertBannerPanel.Children.Add(MakePill(Loc.Pick("⛈️ 风暴谜团【" + nm + "】", "⛈️ Mystery [" + nm + "]"), AccentRed));
             }
             if (_ctx.DiscoveredRuinedBuildings.Count > 0)
-                _alertBannerPanel.Children.Add(MakePill("🏚️ 可修复废墟 ×" + _ctx.DiscoveredRuinedBuildings.Count, AccentGold));
+                _alertBannerPanel.Children.Add(MakePill(Loc.Pick("🏚️ 可修复废墟 ×", "🏚️ Ruins ×") + _ctx.DiscoveredRuinedBuildings.Count, AccentGold));
             if (_ctx.RawGoodsProductionBonus.Count > 0)
-                _alertBannerPanel.Children.Add(MakePill("⚡ 加成: " + string.Join(" ", _ctx.RawGoodsProductionBonus.OrderByDescending(kv => kv.Value).Take(3).Select(kv => _db.GoodZh(kv.Key) + "+" + kv.Value)), AccentGreen));
+                _alertBannerPanel.Children.Add(MakePill(Loc.Pick("⚡ 加成: ", "⚡ Bonus: ") + string.Join(" ", _ctx.RawGoodsProductionBonus.OrderByDescending(kv => kv.Value).Take(3).Select(kv => _db.GoodName(kv.Key) + "+" + kv.Value)), AccentGreen));
             _alertBannerBorder.Visibility = _alertBannerPanel.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -1771,8 +1865,8 @@ namespace AtsHelper
         {
             _debounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
             _debounceTimer.Tick += (s, e) => { _debounceTimer.Stop(); ReloadSaveAsync(false); };
-            if (_miniStatusText != null) _miniStatusText.Text = "⚡ 正在后台加载存档…";
-            if (_statusText != null) _statusText.Text = "⚡ 正在后台加载存档…";
+            if (_miniStatusText != null) _miniStatusText.Text = Loc.Pick("⚡ 正在后台加载存档…", "⚡ Loading Save.save…");
+            if (_statusText != null) _statusText.Text = Loc.Pick("⚡ 正在后台加载存档…", "⚡ Loading Save.save…");
             ReloadSaveAsync(false);
             try
             {
@@ -1829,17 +1923,17 @@ namespace AtsHelper
             if (_gameLinkText == null) return;
             if (running)
             {
-                _gameLinkText.Text = "🎮 游戏中";
+                _gameLinkText.Text = Loc.Pick("🎮 游戏中", "🎮 In Game");
                 _gameLinkText.Foreground = AccentGreen;
             }
             else if (_hasSeenGameRunning)
             {
-                _gameLinkText.Text = "⌛ 退游中…";
+                _gameLinkText.Text = Loc.Pick("⌛ 退游中…", "⌛ Closing…");
                 _gameLinkText.Foreground = AccentYellow;
             }
             else
             {
-                _gameLinkText.Text = "💤 离线";
+                _gameLinkText.Text = Loc.Pick("💤 离线", "💤 Offline");
                 _gameLinkText.Foreground = TextMuted;
             }
         }
@@ -1969,6 +2063,7 @@ namespace AtsHelper
                                             Kind = _activeOcrDialog.DialogKind,
                                             CardId = hit.Id,
                                             TitleZh = hit.TitleZh,
+                                            TitleEn = hit.TitleEn,
                                             PreSignature = _activeOcrDialog.Signature,
                                             TimeUtc = DateTime.UtcNow
                                         };
@@ -2091,9 +2186,10 @@ namespace AtsHelper
                 }
             }
 
-            string kindZh = pick.Kind == RecognizedDialogKind.Blueprints ? "蓝图"
-                : (pick.Kind == RecognizedDialogKind.Cornerstones ? "基石" : "指令");
-            _autoPickBannerText = "✅ 已自动记入" + kindZh + "：【" + pick.TitleZh + "】";
+            string kindName = pick.Kind == RecognizedDialogKind.Blueprints ? Loc.Pick("蓝图", "Blueprint")
+                : (pick.Kind == RecognizedDialogKind.Cornerstones ? Loc.Pick("基石", "Cornerstone") : Loc.Pick("指令", "Order"));
+            string pickName = Loc.Pick(pick.TitleZh, !string.IsNullOrEmpty(pick.TitleEn) ? pick.TitleEn : pick.TitleZh);
+            _autoPickBannerText = Loc.Pick("✅ 已自动记入" + kindName + "：【" + pickName + "】", "✅ Auto-picked " + kindName + ": [" + pickName + "]");
             _autoPickBannerUntilUtc = DateTime.UtcNow.AddSeconds(15);
             if (_statusText != null)
             {
@@ -2125,7 +2221,7 @@ namespace AtsHelper
                 if (_screenScanTimer != null) _screenScanTimer.Interval = TimeSpan.FromMilliseconds(1100);
                 if (_statusText != null)
                 {
-                    _statusText.Text = "🟢 已同步 Save.save · " + _ctx.SyncTime.ToString("HH:mm:ss");
+                    _statusText.Text = Loc.Pick("🟢 已同步 Save.save · ", "🟢 Synced Save.save · ") + _ctx.SyncTime.ToString("HH:mm:ss");
                     _statusText.Foreground = AccentGreen;
                 }
                 RenderMiniHud();
@@ -2195,8 +2291,8 @@ namespace AtsHelper
 
             _lastOcrSignature = sig;
             if (_screenScanTimer != null) _screenScanTimer.Interval = TimeSpan.FromMilliseconds(650);
-            string names = string.Join(" / ", res.Cards.Select(c => c.TitleZh));
-            _liveSyncLabel = "👁️ 画面实时同步: " + names;
+            string names = string.Join(" / ", res.Cards.Select(c => c.DisplayTitle));
+            _liveSyncLabel = Loc.Pick("👁️ 画面实时同步: ", "👁️ Live OCR: ") + names;
             if (_statusText != null)
             {
                 _statusText.Text = _liveSyncLabel + " (" + res.ElapsedMs + "ms)";
@@ -2252,8 +2348,8 @@ namespace AtsHelper
         {
             if (errMsg != null)
             {
-                if (_statusText != null) { _statusText.Text = "⚠️ 读取存档失败: " + errMsg; _statusText.Foreground = AccentRed; }
-                if (_miniStatusText != null) { _miniStatusText.Text = "⚠️ 读取存档失败"; _miniStatusText.Foreground = AccentRed; }
+                if (_statusText != null) { _statusText.Text = Loc.Pick("⚠️ 读取存档失败: ", "⚠️ Save read failed: ") + errMsg; _statusText.Foreground = AccentRed; }
+                if (_miniStatusText != null) { _miniStatusText.Text = Loc.Pick("⚠️ 读取存档失败", "⚠️ Save read failed"); _miniStatusText.Foreground = AccentRed; }
             }
             else if (exists && parsed != null)
             {
@@ -2283,7 +2379,7 @@ namespace AtsHelper
 
                 if (_statusText != null && string.IsNullOrEmpty(_liveSyncLabel))
                 {
-                    _statusText.Text = "🟢 已同步 Save.save · " + _ctx.SyncTime.ToString("HH:mm:ss");
+                    _statusText.Text = Loc.Pick("🟢 已同步 Save.save · ", "🟢 Synced Save.save · ") + _ctx.SyncTime.ToString("HH:mm:ss");
                     _statusText.Foreground = AccentGreen;
                 }
 
@@ -2340,7 +2436,12 @@ namespace AtsHelper
 
         private void OnChooseSaveFile(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFileDialog { Title = "选择风暴之城存档 Save.save", Filter = "风暴之城存档 (*.save)|*.save|所有文件 (*.*)|*.*", InitialDirectory = Directory.Exists(SaveParser.DefaultSaveDir) ? SaveParser.DefaultSaveDir : "" };
+            var dlg = new OpenFileDialog
+            {
+                Title = Loc.Pick("选择风暴之城存档 Save.save", "Select Against the Storm Save.save"),
+                Filter = Loc.Pick("风暴之城存档 (*.save)|*.save|所有文件 (*.*)|*.*", "Against the Storm Save (*.save)|*.save|All Files (*.*)|*.*"),
+                InitialDirectory = Directory.Exists(SaveParser.DefaultSaveDir) ? SaveParser.DefaultSaveDir : ""
+            };
             if (dlg.ShowDialog() == true) { _activeSavePath = dlg.FileName; ReloadSaveAsync(true); }
         }
 

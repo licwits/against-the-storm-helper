@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -16,8 +17,16 @@ namespace AtsHelperSetup
 {
     public static class InstallerProgram
     {
+        private static bool _isEn = !CultureInfo.CurrentUICulture.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+
+        private static string T(string zh, string en)
+        {
+            return _isEn ? en : zh;
+        }
+
         private const string AppDisplayName = "风暴之城决策助手";
-        private const string AppVersion = "1.0.0";
+        private static string DisplayAppTitle { get { return T(AppDisplayName, "Against the Storm Helper"); } }
+        private const string AppVersion = "1.1.0";
         private const string AppPublisher = "licwits";
         private const string AppExeName = "风暴之城决策助手.exe";
         private const string UninstallExeName = "卸载风暴之城决策助手.exe";
@@ -48,7 +57,7 @@ namespace AtsHelperSetup
             }
             catch (Exception ex)
             {
-                MessageBox.Show("安装程序启动失败：\n" + ex.Message, AppDisplayName + " 安装向导", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(T("安装程序启动失败：\n", "Installer failed to start:\n") + ex.Message, T(AppDisplayName + " 安装向导", "Against the Storm Helper Setup"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }
@@ -85,7 +94,7 @@ namespace AtsHelperSetup
             using (Stream resStream = asm.GetManifestResourceStream(PayloadResourceName))
             {
                 if (resStream == null)
-                    throw new InvalidOperationException("安装包内缺少资源载荷：" + PayloadResourceName);
+                    throw new InvalidOperationException(T("安装包内缺少资源载荷：", "Missing installer payload resource: ") + PayloadResourceName);
 
                 using (var zip = new ZipArchive(resStream, ZipArchiveMode.Read))
                 {
@@ -152,8 +161,8 @@ namespace AtsHelperSetup
             string myExe = Assembly.GetExecutingAssembly().Location;
             string installDir = Path.GetDirectoryName(myExe) ?? "";
             var confirm = MessageBox.Show(
-                "确定要卸载「" + AppDisplayName + "」吗？\n\n安装目录：\n" + installDir,
-                AppDisplayName + " 卸载程序",
+                T("确定要卸载「" + AppDisplayName + "」吗？\n\n安装目录：\n" + installDir, "Are you sure you want to uninstall Against the Storm Helper?\n\nInstall directory:\n" + installDir),
+                T(AppDisplayName + " 卸载程序", "Against the Storm Helper Uninstall"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return 0;
@@ -181,11 +190,14 @@ namespace AtsHelperSetup
 
                 StopRunningHelperInDir(installDir);
 
-                string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), AppDisplayName + ".lnk");
-                if (File.Exists(desktopLnk)) { try { File.Delete(desktopLnk); } catch { } }
+                foreach (string lnkName in new[] { AppDisplayName, "Against the Storm Helper" })
+                {
+                    string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), lnkName + ".lnk");
+                    if (File.Exists(desktopLnk)) { try { File.Delete(desktopLnk); } catch { } }
 
-                string startMenuDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), AppDisplayName);
-                if (Directory.Exists(startMenuDir)) { try { Directory.Delete(startMenuDir, true); } catch { } }
+                    string startMenuDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), lnkName);
+                    if (Directory.Exists(startMenuDir)) { try { Directory.Delete(startMenuDir, true); } catch { } }
+                }
 
                 try { Registry.CurrentUser.DeleteSubKeyTree(UninstallRegPath, false); } catch { }
 
@@ -203,12 +215,12 @@ namespace AtsHelperSetup
                     Process.Start(cmdPsi);
                 }
 
-                MessageBox.Show("已完成卸载！感谢使用「" + AppDisplayName + "」。", AppDisplayName + " 卸载程序", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(T("已完成卸载！感谢使用「" + AppDisplayName + "」。", "Uninstall complete! Thanks for using Against the Storm Helper."), T(AppDisplayName + " 卸载程序", "Against the Storm Helper Uninstall"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return 0;
             }
             catch (Exception ex)
             {
-                MessageBox.Show("卸载过程中发生错误：\n" + ex.Message, AppDisplayName + " 卸载程序", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(T("卸载过程中发生错误：\n", "Error during uninstall:\n") + ex.Message, T(AppDisplayName + " 卸载程序", "Against the Storm Helper Uninstall"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return 1;
             }
         }
@@ -237,7 +249,7 @@ namespace AtsHelperSetup
             using (var key = Registry.CurrentUser.CreateSubKey(UninstallRegPath))
             {
                 if (key == null) return;
-                key.SetValue("DisplayName", AppDisplayName);
+                key.SetValue("DisplayName", DisplayAppTitle);
                 key.SetValue("DisplayVersion", AppVersion);
                 key.SetValue("Publisher", AppPublisher);
                 key.SetValue("DisplayIcon", File.Exists(icoPath) ? icoPath : exePath);
@@ -265,7 +277,6 @@ namespace AtsHelperSetup
 
             public SetupWindow()
             {
-                Title = AppDisplayName + " v" + AppVersion + " 安装向导";
                 Width = 540;
                 Height = 420;
                 ResizeMode = ResizeMode.NoResize;
@@ -284,12 +295,43 @@ namespace AtsHelperSetup
                 }
                 catch { }
 
+                BuildSetupContent();
+            }
+
+            private void BuildSetupContent()
+            {
+                bool keepDesktop = _chkDesktop != null ? (_chkDesktop.IsChecked == true) : true;
+                bool keepStartMenu = _chkStartMenu != null ? (_chkStartMenu.IsChecked == true) : true;
+                bool keepAutoStart = _chkAutoStart != null ? (_chkAutoStart.IsChecked == true) : true;
+                bool keepLaunchNow = _chkLaunchNow != null ? (_chkLaunchNow.IsChecked == true) : true;
+                string keepDir = _dirBox != null ? _dirBox.Text : null;
+
+                Title = T(AppDisplayName + " v" + AppVersion + " 安装向导", "Against the Storm Helper v" + AppVersion + " Setup");
+
                 var root = new DockPanel { Margin = new Thickness(22, 18, 22, 18), LastChildFill = true };
                 Content = root;
 
                 // Header
                 var hdr = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
                 DockPanel.SetDock(hdr, Dock.Top);
+
+                var langBtn = new Button
+                {
+                    Content = _isEn ? "简体中文" : "English",
+                    Height = 26,
+                    Padding = new Thickness(10, 0, 10, 0),
+                    Background = Hex("#243044"),
+                    Foreground = Hex("#FFD36B"),
+                    BorderBrush = Hex("#4B5F80"),
+                    BorderThickness = new Thickness(1),
+                    FontSize = 11.5,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Cursor = System.Windows.Input.Cursors.Hand
+                };
+                langBtn.Click += (s, e) => { _isEn = !_isEn; BuildSetupContent(); };
+                DockPanel.SetDock(langBtn, Dock.Right);
+                hdr.Children.Add(langBtn);
+
                 if (this.Icon != null)
                 {
                     var img = new Image { Source = this.Icon, Width = 52, Height = 52, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -298,8 +340,8 @@ namespace AtsHelperSetup
                     hdr.Children.Add(img);
                 }
                 var hText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                hText.Children.Add(new TextBlock { Text = AppDisplayName + "  v" + AppVersion, FontSize = 20, FontWeight = FontWeights.Bold, Foreground = Hex("#FFD36B") });
-                hText.Children.Add(new TextBlock { Text = "原生 Windows 桌面伴侣 · 免 Mod · 不注入内存 · 支持随 Steam 游戏自动启停", FontSize = 11.5, Foreground = Hex("#B8C5D8"), Margin = new Thickness(0, 3, 0, 0) });
+                hText.Children.Add(new TextBlock { Text = DisplayAppTitle + "  v" + AppVersion, FontSize = 19, FontWeight = FontWeights.Bold, Foreground = Hex("#FFD36B") });
+                hText.Children.Add(new TextBlock { Text = T("原生 Windows 桌面伴侣 · 免 Mod · 不注入内存 · 支持随 Steam 游戏自动启停", "Native Windows Companion · No Mods · No Injection · Steam Auto-Launch"), FontSize = 11.2, Foreground = Hex("#B8C5D8"), Margin = new Thickness(0, 3, 0, 0) });
                 hdr.Children.Add(hText);
                 root.Children.Add(hdr);
 
@@ -308,7 +350,7 @@ namespace AtsHelperSetup
                 DockPanel.SetDock(footer, Dock.Bottom);
                 _installBtn = new Button
                 {
-                    Content = "立即安装",
+                    Content = T("立即安装", "Install"),
                     Width = 118,
                     Height = 36,
                     Background = Hex("#D9A441"),
@@ -324,7 +366,7 @@ namespace AtsHelperSetup
 
                 var cancelBtn = new Button
                 {
-                    Content = "取消",
+                    Content = T("取消", "Cancel"),
                     Width = 78,
                     Height = 36,
                     Margin = new Thickness(0, 0, 8, 0),
@@ -339,7 +381,7 @@ namespace AtsHelperSetup
                 DockPanel.SetDock(cancelBtn, Dock.Right);
                 footer.Children.Add(cancelBtn);
 
-                _statusText = new TextBlock { Text = "无需管理员权限，默认安装到当前用户目录。", FontSize = 11.5, Foreground = Hex("#9FB0C9"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+                _statusText = new TextBlock { Text = T("无需管理员权限，默认安装到当前用户目录。", "No admin rights required; installs to user folder."), FontSize = 11.5, Foreground = Hex("#9FB0C9"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
                 footer.Children.Add(_statusText);
                 root.Children.Add(footer);
 
@@ -355,12 +397,12 @@ namespace AtsHelperSetup
                 var sp = new StackPanel();
                 card.Child = sp;
 
-                sp.Children.Add(new TextBlock { Text = "安装目录：", FontSize = 12.5, Foreground = Hex("#EAEFF7"), Margin = new Thickness(0, 0, 0, 6) });
+                sp.Children.Add(new TextBlock { Text = T("安装目录：", "Install directory:"), FontSize = 12.5, Foreground = Hex("#EAEFF7"), Margin = new Thickness(0, 0, 0, 6) });
                 var dirRow = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
                 var browseBtn = new Button
                 {
-                    Content = "浏览...",
-                    Width = 72,
+                    Content = T("浏览...", "Browse..."),
+                    Width = 74,
                     Margin = new Thickness(8, 0, 0, 0),
                     Background = Hex("#26324A"),
                     Foreground = Hex("#FFD36B"),
@@ -372,7 +414,7 @@ namespace AtsHelperSetup
                 {
                     using (var fbd = new System.Windows.Forms.FolderBrowserDialog())
                     {
-                        fbd.Description = "选择「风暴之城决策助手」安装位置";
+                        fbd.Description = T("选择「风暴之城决策助手」安装位置", "Select installation folder for Against the Storm Helper");
                         fbd.SelectedPath = _dirBox.Text;
                         if (fbd.ShowDialog() == System.Windows.Forms.DialogResult.OK)
                             _dirBox.Text = fbd.SelectedPath;
@@ -387,7 +429,7 @@ namespace AtsHelperSetup
                     "AgainstTheStormHelper");
                 _dirBox = new TextBox
                 {
-                    Text = defaultDir,
+                    Text = !string.IsNullOrEmpty(keepDir) ? keepDir : defaultDir,
                     Padding = new Thickness(8, 6, 8, 6),
                     Background = Hex("#0F151F"),
                     Foreground = Brushes.White,
@@ -399,10 +441,10 @@ namespace AtsHelperSetup
                 dirRow.Children.Add(_dirBox);
                 sp.Children.Add(dirRow);
 
-                _chkDesktop = MakeCheck("创建桌面快捷方式", true);
-                _chkStartMenu = MakeCheck("创建开始菜单快捷方式", true);
-                _chkAutoStart = MakeCheck("开启「随《风暴之城》自动启停」（推荐）", true);
-                _chkLaunchNow = MakeCheck("安装完成后立即启动小助手", true);
+                _chkDesktop = MakeCheck(T("创建桌面快捷方式", "Create Desktop shortcut"), keepDesktop);
+                _chkStartMenu = MakeCheck(T("创建开始菜单快捷方式", "Create Start Menu shortcut"), keepStartMenu);
+                _chkAutoStart = MakeCheck(T("开启「随《风暴之城》自动启停」（推荐）", "Enable Auto-Launch & Auto-Close with Steam game (recommended)"), keepAutoStart);
+                _chkLaunchNow = MakeCheck(T("安装完成后立即启动小助手", "Launch Helper after installation"), keepLaunchNow);
                 sp.Children.Add(_chkDesktop);
                 sp.Children.Add(_chkStartMenu);
                 sp.Children.Add(_chkAutoStart);
@@ -410,7 +452,7 @@ namespace AtsHelperSetup
 
                 sp.Children.Add(new TextBlock
                 {
-                    Text = "提示：游戏需设置为「简体中文」及「无边框窗口 / 窗口模式」，悬浮窗与 OCR 识别体验最佳。",
+                    Text = T("提示：支持简体中文与 English 双语界面及 OCR 识别，游戏设为「无边框窗口 / 窗口模式」体验最佳。", "Tip: Supports Chinese & English UI and live OCR. Borderless Windowed mode is recommended."),
                     FontSize = 11,
                     Foreground = Hex("#9FB0C9"),
                     Margin = new Thickness(0, 10, 0, 0),
@@ -437,12 +479,12 @@ namespace AtsHelperSetup
                 string targetDir = (_dirBox.Text ?? "").Trim();
                 if (string.IsNullOrEmpty(targetDir))
                 {
-                    MessageBox.Show("请选择有效的安装目录。", AppDisplayName, MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(T("请选择有效的安装目录。", "Please choose a valid installation directory."), DisplayAppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
                 _installBtn.IsEnabled = false;
-                _statusText.Text = "正在解压安装文件...";
+                _statusText.Text = T("正在解压安装文件...", "Extracting files...");
                 _statusText.Foreground = Hex("#FFD36B");
 
                 try
@@ -464,16 +506,18 @@ namespace AtsHelperSetup
 
                     RegisterUninstallEntry(targetDir, exePath, icoPath, uninstPath);
 
+                    string shortcutDesc = T("风暴之城 实时决策助手", "Against the Storm Real-Time Decision Helper");
+                    string uninstLabel = T("卸载风暴之城决策助手", "Uninstall Against the Storm Helper");
                     if (_chkDesktop.IsChecked == true)
                     {
-                        string dLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), AppDisplayName + ".lnk");
-                        CreateShortcut(dLnk, exePath, targetDir, icoPath, "风暴之城 实时决策助手");
+                        string dLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), DisplayAppTitle + ".lnk");
+                        CreateShortcut(dLnk, exePath, targetDir, icoPath, shortcutDesc);
                     }
                     if (_chkStartMenu.IsChecked == true)
                     {
-                        string smDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), AppDisplayName);
-                        CreateShortcut(Path.Combine(smDir, AppDisplayName + ".lnk"), exePath, targetDir, icoPath, "风暴之城 实时决策助手");
-                        CreateShortcut(Path.Combine(smDir, UninstallExeName.Replace(".exe", "") + ".lnk"), uninstPath, targetDir, icoPath, "卸载风暴之城决策助手");
+                        string smDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), DisplayAppTitle);
+                        CreateShortcut(Path.Combine(smDir, DisplayAppTitle + ".lnk"), exePath, targetDir, icoPath, shortcutDesc);
+                        CreateShortcut(Path.Combine(smDir, uninstLabel + ".lnk"), uninstPath, targetDir, icoPath, uninstLabel);
                     }
                     if (_chkAutoStart.IsChecked == true && File.Exists(exePath))
                     {
@@ -499,17 +543,20 @@ namespace AtsHelperSetup
                         Process.Start(psi);
                     }
 
-                    _statusText.Text = "✅ 安装完成！";
+                    _statusText.Text = T("✅ 安装完成！", "✅ Installation complete!");
                     _statusText.Foreground = Hex("#5CF29A");
-                    MessageBox.Show("安装成功！\n\n安装位置：" + targetDir + "\n\n日常按 Alt+Q 可快速呼出/隐藏助手窗口。", AppDisplayName + " 安装完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(
+                        T("安装成功！\n\n安装位置：" + targetDir + "\n\n日常按 Alt+Q 可快速呼出/隐藏助手窗口。", "Installation complete!\n\nLocation: " + targetDir + "\n\nPress Alt+Q anytime to toggle the helper window."),
+                        T(AppDisplayName + " 安装完成", "Against the Storm Helper Installed"),
+                        MessageBoxButton.OK, MessageBoxImage.Information);
                     Close();
                 }
                 catch (Exception ex)
                 {
                     _installBtn.IsEnabled = true;
-                    _statusText.Text = "安装失败：" + ex.Message;
+                    _statusText.Text = T("安装失败：", "Install failed: ") + ex.Message;
                     _statusText.Foreground = Hex("#FF6F61");
-                    MessageBox.Show("安装失败：\n" + ex.Message, AppDisplayName + " 安装向导", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show(T("安装失败：\n", "Installation failed:\n") + ex.Message, T(AppDisplayName + " 安装向导", "Against the Storm Helper Setup"), MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }

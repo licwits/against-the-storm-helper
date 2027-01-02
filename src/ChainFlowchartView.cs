@@ -110,6 +110,10 @@ namespace AtsHelper
             BuildLayout();
         }
 
+        public string FocusType { get { return _focusType; } }
+        public string FocusId { get { return _focusId; } }
+        public bool IsReturnButtonVisible { get { return _backMiniBtn != null && _backMiniBtn.Visibility == Visibility.Visible; } }
+
         public void SetReturnButtonVisible(bool visible)
         {
             if (_backMiniBtn != null)
@@ -158,7 +162,7 @@ namespace AtsHelper
             var r1 = new DockPanel();
             _backMiniBtn = new Button
             {
-                Content = "⬅ 返回极简HUD",
+                Content = Loc.Pick("⬅ 返回极简HUD", "⬅ Back to Mini HUD"),
                 Background = MakeBrush("#2C2618"),
                 Foreground = AccentGold,
                 BorderBrush = AccentGold,
@@ -183,7 +187,7 @@ namespace AtsHelper
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(8, 5, 8, 5),
                 FontSize = 12,
-                Text = "搜索任意建筑或物资（如：面包店、雨水磨坊、面粉、饼干、木桶、简易工具）..."
+                Text = Loc.Pick("搜索任意建筑或物资（如：面包店、雨水磨坊、面粉、饼干、木桶、简易工具）...", "Search any building or good (e.g., Bakery, Rain Mill, Flour, Biscuits, Barrels, Simple Tools)...")
             };
             string placeholder = _searchBox.Text;
             _searchBox.GotFocus += (s, e) => { if (_searchBox.Text == placeholder) { _searchBox.Text = ""; _searchBox.Foreground = TextPrimary; } };
@@ -195,16 +199,16 @@ namespace AtsHelper
             // Quick chips
             var chips = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             string[][] presets = new string[][] {
-                new[] { "Building", "Bakery", "面包店" },
-                new[] { "Building", "Rain Mill", "雨水磨坊" },
-                new[] { "Good", "[Crafting] Flour", "面粉" },
-                new[] { "Good", "[Food Processed] Biscuits", "饼干" },
-                new[] { "Good", "[Food Processed] Pie", "馅饼" },
-                new[] { "Good", "[Food Processed] Pickled Goods", "腌制品" },
-                new[] { "Good", "[Vessel] Barrels", "木桶" },
-                new[] { "Good", "[Vessel] Pottery", "陶器" },
-                new[] { "Good", "[Tools] Simple Tools", "简易工具" },
-                new[] { "Good", "[Needs] Coats", "外衣" }
+                new[] { "Building", "Bakery", Loc.Pick("面包店", "Bakery") },
+                new[] { "Building", "Rain Mill", Loc.Pick("雨水磨坊", "Rain Mill") },
+                new[] { "Good", "[Crafting] Flour", Loc.Pick("面粉", "Flour") },
+                new[] { "Good", "[Food Processed] Biscuits", Loc.Pick("饼干", "Biscuits") },
+                new[] { "Good", "[Food Processed] Pie", Loc.Pick("馅饼", "Pie") },
+                new[] { "Good", "[Food Processed] Pickled Goods", Loc.Pick("腌制品", "Pickled Goods") },
+                new[] { "Good", "[Vessel] Barrels", Loc.Pick("木桶", "Barrels") },
+                new[] { "Good", "[Vessel] Pottery", Loc.Pick("陶器", "Pottery") },
+                new[] { "Good", "[Tools] Simple Tools", Loc.Pick("简易工具", "Simple Tools") },
+                new[] { "Good", "[Needs] Coats", Loc.Pick("外衣", "Coats") }
             };
             foreach (var pr in presets)
             {
@@ -257,7 +261,7 @@ namespace AtsHelper
 
             _compactCheck = new CheckBox
             {
-                Content = "精简旁支",
+                Content = Loc.Pick("精简旁支", "Compact"),
                 IsChecked = true,
                 Foreground = TextPrimary,
                 FontSize = 11.5,
@@ -279,7 +283,7 @@ namespace AtsHelper
             zmIn.Click += (s, e) => SetZoom(_zoom + 0.12);
             rightCtrl.Children.Add(zmIn);
 
-            var zmReset = MakeMiniBtn("重置视图");
+            var zmReset = MakeMiniBtn(Loc.Pick("重置视图", "Reset View"));
             zmReset.Margin = new Thickness(5, 0, 0, 0);
             zmReset.Click += (s, e) => { SetZoom(1.0); _scrollViewer.ScrollToHome(); };
             rightCtrl.Children.Add(zmReset);
@@ -291,7 +295,9 @@ namespace AtsHelper
             leftInfo.Children.Add(_breadcrumbPanel);
             leftInfo.Children.Add(new TextBlock
             {
-                Text = "   │   ━━ 🟢已通  ━━ 🟡库存/保底  ┅┅ 🔴断链缺口  ━━ ⚪备选（点击节点钻取 · 拖动画布平移 · Ctrl+滚轮缩放）",
+                Text = Loc.Pick(
+                    "   │   ━━ 🟢已通  ━━ 🟡库存/保底  ┅┅ 🔴断链缺口  ━━ ⚪备选（点击节点钻取 · 拖动画布平移 · Ctrl+滚轮缩放）",
+                    "   │   ━━ 🟢Ready  ━━ 🟡Stock/Starter  ┅┅ 🔴Broken  ━━ ⚪Locked (Click node to drill · Drag to pan · Ctrl+Wheel zoom)"),
                 FontSize = 10.5,
                 Foreground = TextMuted,
                 VerticalAlignment = VerticalAlignment.Center
@@ -383,11 +389,17 @@ namespace AtsHelper
 
             foreach (var b in _db.Buildings.Where(x => x.IsActive && (x.ZhName.ToLowerInvariant().Contains(ql) || x.EnName.ToLowerInvariant().Contains(ql))).Take(7))
             {
-                _searchResults.Items.Add(new ListBoxItem { Content = "[" + b.KindZh + "] " + b.ZhName + " (" + b.EnName + ")", Tag = "Building|" + b.Id, Foreground = TextPrimary, Padding = new Thickness(6, 3, 6, 3) });
+                string label = Loc.IsEn
+                    ? ("[" + b.KindEn + "] " + b.EnName)
+                    : ("[" + b.KindZh + "] " + b.ZhName + " (" + b.EnName + ")");
+                _searchResults.Items.Add(new ListBoxItem { Content = label, Tag = "Building|" + b.Id, Foreground = TextPrimary, Padding = new Thickness(6, 3, 6, 3) });
             }
             foreach (var g in _db.Goods.Where(x => x.ZhName.ToLowerInvariant().Contains(ql) || x.EnName.ToLowerInvariant().Contains(ql)).Take(7))
             {
-                _searchResults.Items.Add(new ListBoxItem { Content = "[物资] " + g.ZhName + " (" + g.EnName + ")", Tag = "Good|" + g.Id, Foreground = TextPrimary, Padding = new Thickness(6, 3, 6, 3) });
+                string label = Loc.IsEn
+                    ? ("[Good] " + g.EnName)
+                    : ("[物资] " + g.ZhName + " (" + g.EnName + ")");
+                _searchResults.Items.Add(new ListBoxItem { Content = label, Tag = "Good|" + g.Id, Foreground = TextPrimary, Padding = new Thickness(6, 3, 6, 3) });
             }
             _searchResults.Visibility = _searchResults.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -399,7 +411,7 @@ namespace AtsHelper
             for (int i = 0; i < _history.Count; i++)
             {
                 string[] parts = _history[i].Split(new[] { '|' }, 2);
-                string label = parts[0] == "Good" ? _db.GoodZh(parts[1]) : _db.BuildingZh(parts[1]);
+                string label = parts[0] == "Good" ? _db.GoodName(parts[1]) : _db.BuildingName(parts[1]);
                 if (i > 0)
                     _breadcrumbPanel.Children.Add(new TextBlock { Text = " › ", Foreground = TextMuted, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
                 string pt = parts[0];
@@ -447,9 +459,9 @@ namespace AtsHelper
                     Column = 2,
                     NodeKind = "Building",
                     RefId = b.Id,
-                    Title = "🎯 " + b.ZhName,
-                    Subtitle = b.KindZh + " · 评级 " + ev.Tier + "(" + ev.TotalScore + "分)",
-                    BadgeText = ev.IsBrokenChain ? "断链/受限" : (ev.IsRescueLink ? "逆向救活" : (unlocked.Contains(b.Id) ? "已解锁" : "候选")),
+                    Title = "🎯 " + b.DisplayName,
+                    Subtitle = b.KindName + Loc.Pick(" · 评级 ", " · Tier ") + ev.Tier + " (" + ev.TotalScore + Loc.Pick("分)", ")"),
+                    BadgeText = ev.IsBrokenChain ? Loc.Pick("断链/受限", "Broken/Blocked") : (ev.IsRescueLink ? Loc.Pick("逆向救活", "Rescues Chain") : (unlocked.Contains(b.Id) ? Loc.Pick("已解锁", "Unlocked") : Loc.Pick("候选", "Candidate"))),
                     StatusColor = ev.TierColorHex,
                     IsCenter = true,
                     IsBroken = ev.IsBrokenChain,
@@ -480,15 +492,15 @@ namespace AtsHelper
                         bool isBrk = bestAv.Score < 0.36;
                         string sKey = "IN_" + bestG;
                         string sub = slot.Count > 1
-                            ? ("可选: " + string.Join("/", slot.Select(x => db.GoodZh(x.GoodId)).Take(3)) + (slot.Count > 3 ? "…" : ""))
-                            : ("库存 " + ctx.GetStorage(bestG));
+                            ? (Loc.Pick("可选: ", "Alt: ") + string.Join("/", slot.Select(x => db.GoodName(x.GoodId)).Take(3)) + (slot.Count > 3 ? "…" : ""))
+                            : (Loc.Pick("库存 ", "Stock ") + ctx.GetStorage(bestG));
                         data.Nodes.Add(new ChainFlowNode
                         {
                             Key = sKey,
                             Column = 1,
                             NodeKind = "Good",
                             RefId = bestG,
-                            Title = bestAv.StatusTag + " " + db.GoodZh(bestG) + " ×" + slot.First(x => x.GoodId == bestG).Amount,
+                            Title = bestAv.StatusTag + " " + db.GoodName(bestG) + " ×" + slot.First(x => x.GoodId == bestG).Amount,
                             Subtitle = sub,
                             StatusColor = colHex,
                             IsBroken = isBrk,
@@ -518,8 +530,8 @@ namespace AtsHelper
                                     Column = 0,
                                     NodeKind = "Building",
                                     RefId = p.Building.Id,
-                                    Title = (own ? "🟢 " : "⚪ ") + p.Building.ZhName,
-                                    Subtitle = p.Building.KindZh + " " + GameDatabase.StarsStr(p.Recipe.Stars) + (own ? " · 已解锁" : ""),
+                                    Title = (own ? "🟢 " : "⚪ ") + p.Building.DisplayName,
+                                    Subtitle = p.Building.KindName + " " + GameDatabase.StarsStr(p.Recipe.Stars) + (own ? Loc.Pick(" · 已解锁", " · Unlocked") : ""),
                                     StatusColor = uCol,
                                     IsDimmed = !own,
                                     Clickable = true,
@@ -543,8 +555,8 @@ namespace AtsHelper
                             Key = "TERR_SOIL",
                             Column = 1,
                             NodeKind = "MapNode",
-                            Title = (ok ? "🟢 " : "🔴 ") + "肥沃土壤 (" + ctx.DiscoveredFertileSoilCount + "格)",
-                            Subtitle = ok ? "地形满足建造要求" : "地形受限，暂无肥土",
+                            Title = (ok ? "🟢 " : "🔴 ") + Loc.Pick("肥沃土壤 (" + ctx.DiscoveredFertileSoilCount + "格)", "Fertile Soil (" + ctx.DiscoveredFertileSoilCount + ")"),
+                            Subtitle = ok ? Loc.Pick("地形满足建造要求", "Terrain requirement met") : Loc.Pick("地形受限，暂无肥土", "Blocked, no fertile soil"),
                             StatusColor = ok ? "#2ECC71" : "#E74C3C",
                             IsBroken = !ok
                         });
@@ -559,8 +571,8 @@ namespace AtsHelper
                             Key = "TERR_SPR",
                             Column = 1,
                             NodeKind = "MapNode",
-                            Title = (ok ? "🟢 " : "🔴 ") + "雨水间歇泉 (" + sc + "处)",
-                            Subtitle = ok ? "已探明泉眼可建泵" : "暂未发现间歇泉",
+                            Title = (ok ? "🟢 " : "🔴 ") + Loc.Pick("雨水间歇泉 (" + sc + "处)", "Rainwater Geyser (" + sc + ")"),
+                            Subtitle = ok ? Loc.Pick("已探明泉眼可建泵", "Geyser discovered") : Loc.Pick("暂未发现间歇泉", "No geyser discovered"),
                             StatusColor = ok ? "#2ECC71" : "#E74C3C",
                             IsBroken = !ok
                         });
@@ -584,8 +596,8 @@ namespace AtsHelper
                         Column = 3,
                         NodeKind = "Good",
                         RefId = r.OutputGoodId,
-                        Title = (brk ? "🔴 " : "▶ ") + db.GoodZh(r.OutputGoodId) + " " + GameDatabase.StarsStr(r.Stars),
-                        Subtitle = "产出 ×" + r.OutputAmount + (rawB > 0 ? " (⚡+" + rawB + "加成)" : "") + " · " + r.ProductionTime + "s",
+                        Title = (brk ? "🔴 " : "▶ ") + db.GoodName(r.OutputGoodId) + " " + GameDatabase.StarsStr(r.Stars),
+                        Subtitle = Loc.Pick("产出 ×", "Yield ×") + r.OutputAmount + (rawB > 0 ? Loc.Pick(" (⚡+" + rawB + "加成)", " (⚡+" + rawB + " bonus)") : "") + " · " + r.ProductionTime + "s",
                         StatusColor = oCol,
                         IsBroken = brk,
                         Clickable = true
@@ -603,16 +615,16 @@ namespace AtsHelper
                             ctx.RacePopulation.TryGetValue(rn.Race.Id, out pop);
                             if (compact && pop <= 0) continue;
                             string dKey = "DR_" + r.Id + "_" + rn.Race.Id;
-                            string extra = pop > 0 ? (pop + "人") : "不在本局";
+                            string extra = pop > 0 ? (pop + Loc.Pick("人", " pop")) : Loc.Pick("不在本局", "Not present");
                             RaceLiveState rls;
                             if (pop > 0 && ctx.RaceStates.TryGetValue(rn.Race.Id, out rls) && rls.GapToRepThreshold > 0 && rls.GapToRepThreshold <= 8.5)
-                                extra += " 🏆差" + rls.GapToRepThreshold.ToString("0.0");
+                                extra += Loc.Pick(" 🏆差", " 🏆-") + rls.GapToRepThreshold.ToString("0.0");
                             data.Nodes.Add(new ChainFlowNode
                             {
                                 Key = dKey,
                                 Column = 4,
                                 NodeKind = "Race",
-                                Title = (pop > 0 ? "👤 " : "⚪ ") + rn.Race.ZhName + " +" + rn.Need.ResolveBonus + "士气",
+                                Title = (pop > 0 ? "👤 " : "⚪ ") + rn.Race.DisplayName + " +" + rn.Need.ResolveBonus + Loc.Pick("士气", " Res"),
                                 Subtitle = extra,
                                 StatusColor = pop > 0 ? "#2ECC71" : "#4A5875",
                                 IsDimmed = pop <= 0,
@@ -638,8 +650,8 @@ namespace AtsHelper
                                 Column = 4,
                                 NodeKind = "Building",
                                 RefId = cn.Building.Id,
-                                Title = (own ? "🟢 " : "⚪ ") + cn.Building.ZhName,
-                                Subtitle = cn.IsInstitution ? ("服务:" + cn.ServedNeed.NeedZh) : ("制:" + db.GoodZh(cn.Recipe.OutputGoodId)),
+                                Title = (own ? "🟢 " : "⚪ ") + cn.Building.DisplayName,
+                                Subtitle = cn.IsInstitution ? (Loc.Pick("服务:", "Service: ") + cn.ServedNeed.DisplayNeed) : (Loc.Pick("制:", "Makes: ") + db.GoodName(cn.Recipe.OutputGoodId)),
                                 StatusColor = own ? "#3498DB" : "#4A5875",
                                 IsDimmed = !own,
                                 Clickable = true,
@@ -664,8 +676,8 @@ namespace AtsHelper
                     Column = 2,
                     NodeKind = "Good",
                     RefId = g.Id,
-                    Title = "🎯 " + g.ZhName,
-                    Subtitle = g.CategoryZh + " · 库存 " + ctx.GetStorage(g.Id),
+                    Title = "🎯 " + g.DisplayName,
+                    Subtitle = g.DisplayCategory + Loc.Pick(" · 库存 ", " · Stock ") + ctx.GetStorage(g.Id),
                     StatusColor = cCol,
                     IsCenter = true,
                     IsBroken = av.Score == 0,
@@ -695,8 +707,8 @@ namespace AtsHelper
                             Column = 1,
                             NodeKind = "Building",
                             RefId = p.Building.Id,
-                            Title = (own ? "🟢 " : "⚪ ") + p.Building.ZhName + " " + GameDatabase.StarsStr(p.Recipe.Stars),
-                            Subtitle = p.Building.KindZh + (own ? " · 已解锁" : " · 未解锁"),
+                            Title = (own ? "🟢 " : "⚪ ") + p.Building.DisplayName + " " + GameDatabase.StarsStr(p.Recipe.Stars),
+                            Subtitle = p.Building.KindName + (own ? Loc.Pick(" · 已解锁", " · Unlocked") : Loc.Pick(" · 未解锁", " · Locked")),
                             StatusColor = pCol,
                             IsDimmed = !own,
                             Clickable = true
@@ -720,8 +732,8 @@ namespace AtsHelper
                                 Column = 0,
                                 NodeKind = "Good",
                                 RefId = firstG,
-                                Title = subAv.StatusTag + " " + db.GoodZh(firstG),
-                                Subtitle = slot.Count > 1 ? ("等" + slot.Count + "种可选") : ("库存 " + ctx.GetStorage(firstG)),
+                                Title = subAv.StatusTag + " " + db.GoodName(firstG),
+                                Subtitle = slot.Count > 1 ? Loc.Pick("等" + slot.Count + "种可选", slot.Count + " options") : (Loc.Pick("库存 ", "Stock ") + ctx.GetStorage(firstG)),
                                 StatusColor = iCol,
                                 IsBroken = subAv.Score < 0.36,
                                 Clickable = true,
@@ -750,8 +762,8 @@ namespace AtsHelper
                             Key = rKey,
                             Column = 3,
                             NodeKind = "Race",
-                            Title = (pop > 0 ? "👤 " : "⚪ ") + rn.Race.ZhName + " +" + rn.Need.ResolveBonus + "士气",
-                            Subtitle = pop > 0 ? ("本局在场 " + pop + " 人") : "不在本局",
+                            Title = (pop > 0 ? "👤 " : "⚪ ") + rn.Race.DisplayName + " +" + rn.Need.ResolveBonus + Loc.Pick("士气", " Res"),
+                            Subtitle = pop > 0 ? Loc.Pick("本局在场 " + pop + " 人", pop + " present") : Loc.Pick("不在本局", "Not present"),
                             StatusColor = pop > 0 ? "#E0B354" : "#4A5875",
                             IsDimmed = pop <= 0,
                             Height = 46
@@ -777,8 +789,8 @@ namespace AtsHelper
                             Column = 3,
                             NodeKind = "Building",
                             RefId = cn.Building.Id,
-                            Title = (own ? "🟢 " : "⚪ ") + cn.Building.ZhName,
-                            Subtitle = cn.IsInstitution ? ("服务:" + cn.ServedNeed.NeedZh) : ("制:" + db.GoodZh(outG) + GameDatabase.StarsStr(cn.Recipe.Stars)),
+                            Title = (own ? "🟢 " : "⚪ ") + cn.Building.DisplayName,
+                            Subtitle = cn.IsInstitution ? (Loc.Pick("服务:", "Service: ") + cn.ServedNeed.DisplayNeed) : (Loc.Pick("制:", "Makes: ") + db.GoodName(outG) + " " + GameDatabase.StarsStr(cn.Recipe.Stars)),
                             StatusColor = own ? "#2ECC71" : "#4A5875",
                             IsDimmed = !own,
                             Clickable = true
@@ -795,8 +807,8 @@ namespace AtsHelper
                                 Column = 4,
                                 NodeKind = "Good",
                                 RefId = outG,
-                                Title = "▶ " + db.GoodZh(outG),
-                                Subtitle = GameDatabase.StarsStr(cn.Recipe.Stars) + " 终端成品",
+                                Title = "▶ " + db.GoodName(outG),
+                                Subtitle = GameDatabase.StarsStr(cn.Recipe.Stars) + Loc.Pick(" 终端成品", " End Product"),
                                 StatusColor = "#3498DB",
                                 Clickable = true,
                                 Height = 46
@@ -849,8 +861,8 @@ namespace AtsHelper
 
             // Column headers
             string[] headers = _focusType == "Building"
-                ? new[] { "上游来源建筑", "所需原料槽", "当前建筑", "产出配方", "受益种族 / 下游" }
-                : new[] { "二级上游原料", "直接来源建筑/采集", "当前物资", "直接消费/下游工坊", "二级终端成品" };
+                ? new[] { Loc.Pick("上游来源建筑", "Upstream Sources"), Loc.Pick("所需原料槽", "Input Slots"), Loc.Pick("当前建筑", "Selected Building"), Loc.Pick("产出配方", "Output Recipes"), Loc.Pick("受益种族 / 下游", "Species / Consumers") }
+                : new[] { Loc.Pick("二级上游原料", "Tier-2 Inputs"), Loc.Pick("直接来源建筑/采集", "Direct Producers"), Loc.Pick("当前物资", "Selected Good"), Loc.Pick("直接消费/下游工坊", "Direct Consumers"), Loc.Pick("二级终端成品", "End Products") };
             double[] colX = new double[] { 24, 286, 548, 822, 1084 };
             for (int i = 0; i < 5; i++)
             {
@@ -950,7 +962,7 @@ namespace AtsHelper
                 {
                     sp.Children.Add(new TextBlock
                     {
-                        Text = "状态：" + n.BadgeText,
+                        Text = Loc.Pick("状态：", "Status: ") + n.BadgeText,
                         FontSize = 10.5,
                         Foreground = borderBrush,
                         FontWeight = FontWeights.SemiBold,

@@ -11,6 +11,7 @@ namespace AtsHelper
         public string EnName { get; set; }
         public string Category { get; set; }
         public string CategoryZh { get; set; }
+        public string CategoryEn { get; set; }
         public bool Eatable { get; set; }
         public double EatingFullness { get; set; }
         public bool CanBeBurned { get; set; }
@@ -20,6 +21,11 @@ namespace AtsHelper
         public int Order { get; set; }
         public List<string> Tags { get; set; }
         public string DescZh { get; set; }
+        public string DescEn { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
+        public string DisplayCategory { get { return Loc.Pick(CategoryZh, CategoryEn); } }
+        public string DisplayDesc { get { return Loc.Pick(DescZh, DescEn); } }
 
         public GoodInfo()
         {
@@ -31,22 +37,32 @@ namespace AtsHelper
     {
         public string Id { get; set; }
         public string ZhName { get; set; }
+        public string EnName { get; set; }
         public string Category { get; set; }
         public string CategoryZh { get; set; }
+        public string CategoryEn { get; set; }
         public bool SolveHunger { get; set; }
         public bool IsHouseBased { get; set; }
         public string GoodId { get; set; }
         public int ResolveBonus { get; set; }
         public bool RequiresInstitution { get; set; }
         public int Order { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
+        public string DisplayCategory { get { return Loc.Pick(CategoryZh, CategoryEn); } }
     }
 
     public class RaceCharInfo
     {
         public string TagId { get; set; }
         public string TagZh { get; set; }
+        public string TagEn { get; set; }
         public string BonusType { get; set; }
         public string BonusDesc { get; set; }
+        public string BonusDescEn { get; set; }
+
+        public string DisplayTag { get { return Loc.Pick(TagZh, TagEn); } }
+        public string DisplayBonusDesc { get { return Loc.Pick(BonusDesc, BonusDescEn); } }
     }
 
     public class RaceInfo
@@ -55,10 +71,22 @@ namespace AtsHelper
         public string ZhName { get; set; }
         public string EnName { get; set; }
         public string ShortDescZh { get; set; }
+        public string ShortDescEn { get; set; }
         public string PassiveDescZh { get; set; }
+        public string PassiveDescEn { get; set; }
         public string ResilienceZh { get; set; }
+        public string ResilienceEn { get; set; }
         public string RevealDescZh { get; set; }
+        public string RevealDescEn { get; set; }
         public string FirekeeperZh { get; set; }
+        public string FirekeeperEn { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
+        public string DisplayShortDesc { get { return Loc.Pick(ShortDescZh, ShortDescEn); } }
+        public string DisplayPassiveDesc { get { return Loc.Pick(PassiveDescZh, PassiveDescEn); } }
+        public string DisplayResilience { get { return Loc.Pick(ResilienceZh, ResilienceEn); } }
+        public string DisplayRevealDesc { get { return Loc.Pick(RevealDescZh, RevealDescEn); } }
+        public string DisplayFirekeeper { get { return Loc.Pick(FirekeeperZh, FirekeeperEn); } }
         public double InitialResolve { get; set; }
         public double ResolveThresholdStart { get; set; }
         public double ResolveThresholdMax { get; set; }
@@ -83,8 +111,13 @@ namespace AtsHelper
     {
         public string Id { get; set; }
         public string ZhName { get; set; }
+        public string EnName { get; set; }
         public string Tooltip { get; set; }
+        public string TooltipEn { get; set; }
         public bool Visible { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
+        public string DisplayTooltip { get { return Loc.Pick(Tooltip, TooltipEn); } }
     }
 
     public class GoodAmount
@@ -125,8 +158,11 @@ namespace AtsHelper
         public string Id { get; set; }
         public string NeedId { get; set; }
         public string NeedZh { get; set; }
+        public string NeedEn { get; set; }
         public bool IsGoodConsumed { get; set; }
         public List<GoodAmount> RequiredGoods { get; set; }
+
+        public string DisplayNeed { get { return Loc.Pick(NeedZh, NeedEn); } }
 
         public ServedNeedInfo()
         {
@@ -141,7 +177,13 @@ namespace AtsHelper
         public string ZhName { get; set; }
         public string EnName { get; set; }
         public string CategoryZh { get; set; }
+        public string CategoryEn { get; set; }
         public string DescZh { get; set; }
+        public string DescEn { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
+        public string DisplayCategory { get { return Loc.Pick(CategoryZh, CategoryEn); } }
+        public string DisplayDesc { get { return Loc.Pick(DescZh, DescEn); } }
         public bool IsActive { get; set; }
         public bool CanBePicked { get; set; }
         public bool InitiallyEssential { get; set; }
@@ -198,6 +240,31 @@ namespace AtsHelper
                 return Kind;
             }
         }
+
+        public string KindEn
+        {
+            get
+            {
+                if (Kind == "Workshop") return "Workshop";
+                if (Kind == "Camp") return "Camp";
+                if (Kind == "GathererHut") return "Gatherer Camp";
+                if (Kind == "Farm") return "Farm";
+                if (Kind == "Mine") return "Mine";
+                if (Kind == "FishingHut") return "Fishing Hut";
+                if (Kind == "RainCatcher") return "Rain Collector";
+                if (Kind == "Institution") return "Service Building";
+                if (Kind == "House") return "House";
+                if (Kind == "BlightPost") return "Blight Post";
+                if (Kind == "Extractor") return "Geyser Pump";
+                if (Kind == "Collector") return "Collector";
+                return Kind;
+            }
+        }
+
+        public string KindName
+        {
+            get { return Loc.Pick(KindZh, KindEn); }
+        }
     }
 
     public class MapNodeInfo
@@ -205,6 +272,9 @@ namespace AtsHelper
         public string Id { get; set; }
         public string NodeType { get; set; } // Tree, Deposit, Lake, Ore, Spring
         public string ZhName { get; set; }
+        public string EnName { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
         public int SizeType { get; set; } // 0=Small, 1=Big
         public int MinGradeLevel { get; set; }
         public int Charges { get; set; }
@@ -222,7 +292,12 @@ namespace AtsHelper
     {
         public string Id { get; set; }
         public string ZhName { get; set; }
+        public string EnName { get; set; }
         public string DescZh { get; set; }
+        public string DescEn { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
+        public string DisplayDesc { get { return Loc.Pick(DescZh, DescEn); } }
     }
 
     public class BiomeInfo
@@ -231,7 +306,13 @@ namespace AtsHelper
         public string ZhName { get; set; }
         public string EnName { get; set; }
         public string DescZh { get; set; }
+        public string DescEn { get; set; }
         public string SoilGradeZh { get; set; }
+        public string SoilGradeEn { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
+        public string DisplayDesc { get { return Loc.Pick(DescZh, DescEn); } }
+        public string DisplaySoilGrade { get { return Loc.Pick(SoilGradeZh, SoilGradeEn); } }
         public List<string> Trees { get; set; }
         public List<string> Deposits { get; set; }
         public List<string> Ores { get; set; }
@@ -257,7 +338,11 @@ namespace AtsHelper
         public string ZhName { get; set; }
         public string EnName { get; set; }
         public string DescZh { get; set; }
+        public string DescEn { get; set; }
         public int Rarity { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
+        public string DisplayDesc { get { return Loc.Pick(DescZh, DescEn); } }
         public int BuyValue { get; set; }
         public bool IsPositive { get; set; }
         public List<string> RelatedGoods { get; set; }
@@ -279,7 +364,12 @@ namespace AtsHelper
         public string Id { get; set; }
         public string Kind { get; set; } // Conditional, Simple
         public string ZhName { get; set; }
+        public string EnName { get; set; }
         public string DescZh { get; set; }
+        public string DescEn { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
+        public string DisplayDesc { get { return Loc.Pick(DescZh, DescEn); } }
         public bool IsPositive { get; set; }
         public int Season { get; set; } // 0=Drizzle, 1=Clearance, 2=Storm
         public int MinHostility { get; set; }
@@ -304,14 +394,19 @@ namespace AtsHelper
     {
         public int Index { get; set; }
         public string LabelZh { get; set; }
+        public string LabelEn { get; set; }
         public double WorkingTime { get; set; }
         public List<List<GoodAmount>> RequiredSlots { get; set; }
         public List<string> WorkingEffects { get; set; }
+        public List<string> WorkingEffectsEn { get; set; }
+
+        public string DisplayLabel { get { return Loc.Pick(LabelZh, LabelEn); } }
 
         public RelicDecisionInfo()
         {
             RequiredSlots = new List<List<GoodAmount>>();
             WorkingEffects = new List<string>();
+            WorkingEffectsEn = new List<string>();
         }
     }
 
@@ -319,16 +414,23 @@ namespace AtsHelper
     {
         public string Id { get; set; }
         public string ZhName { get; set; }
+        public string EnName { get; set; }
         public string DescZh { get; set; }
+        public string DescEn { get; set; }
         public int DangerLevel { get; set; } // 0=Normal/Cache/Ruin, 1/2=Dangerous, 3=Forbidden
         public bool IsGladeEvent { get; set; }
         public string RuinBuildingId { get; set; }
         public List<string> ActiveEffects { get; set; }
+        public List<string> ActiveEffectsEn { get; set; }
         public List<RelicDecisionInfo> Decisions { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
+        public string DisplayDesc { get { return Loc.Pick(DescZh, DescEn); } }
 
         public RelicInfo()
         {
             ActiveEffects = new List<string>();
+            ActiveEffectsEn = new List<string>();
             Decisions = new List<RelicDecisionInfo>();
         }
     }
@@ -339,6 +441,10 @@ namespace AtsHelper
         public string ZhName { get; set; }
         public string EnName { get; set; }
         public string CustomDescZh { get; set; }
+        public string CustomDescEn { get; set; }
+
+        public string DisplayName { get { return Loc.Pick(ZhName, EnName); } }
+        public string DisplayDesc { get { return Loc.Pick(CustomDescZh, CustomDescEn); } }
         public List<string> Tiers { get; set; }
         public List<string> ExcludedBiomes { get; set; }
         public bool CanBeFailed { get; set; }
@@ -618,6 +724,22 @@ namespace AtsHelper
                 if (Season == 2) return "风暴";
                 return "未知";
             }
+        }
+
+        public string SeasonEn
+        {
+            get
+            {
+                if (Season == 0) return "Drizzle";
+                if (Season == 1) return "Clearance";
+                if (Season == 2) return "Storm";
+                return "Unknown";
+            }
+        }
+
+        public string SeasonName
+        {
+            get { return Loc.Pick(SeasonZh, SeasonEn); }
         }
 
         public int TotalPopulation

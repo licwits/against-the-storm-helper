@@ -5,8 +5,10 @@
 <h1 align="center">《风暴之城》独立桌面决策助手</h1>
 
 <p align="center">
-  原生 Windows 桌面游戏伴侣 · 免 Steam Mod · 不注入内存 · 不修改游戏文件 · 不影响成就
+  原生 Windows 桌面游戏伴侣 · 免 Steam Mod · 不注入内存 · 不修改游戏文件 · 不影响成就 · <strong>中 / EN 双语</strong>
 </p>
+
+> **English Quick Start**: Native Windows 10/11 decision companion for *Against the Storm* (`v1.11.5R`, all DLCs). No mods, no memory injection, achievement-safe. Supports **full English & Simplified Chinese UI, database, flowchart, installer, and live OCR** — click **`EN / 中`** on the title bar to switch anytime. Download the latest installer or portable ZIP from [**Releases**](https://github.com/licwits/against-the-storm-helper/releases/latest).
 
 <p align="center">
   <a href="https://github.com/licwits/against-the-storm-helper/releases/latest"><strong>⬇️ 下载最新版（一键安装包 / 绿色免安装版）</strong></a>
@@ -26,8 +28,8 @@
 
 | 版本 | 文件 | 说明 |
 | :--- | :--- | :--- |
-| **一键安装包（推荐）** | `AgainstTheStorm-Helper-v1.0.0-Setup.exe` | 图形安装向导，免管理员权限；可自定义目录、创建桌面/开始菜单快捷方式、开启「随游戏自动启停」，并支持系统「已安装的应用」一键卸载 |
-| **绿色免安装版** | `AgainstTheStorm-Helper-v1.0.0-Portable.zip` | 解压到任意文件夹，双击 `风暴之城决策助手.exe` 或 `启动助手.bat` 即可直接运行 |
+| **一键安装包（推荐）** | `AgainstTheStorm-Helper-v1.1.0-Setup.exe` | 图形安装向导（中/EN 双语），免管理员权限；可自定义目录、创建桌面/开始菜单快捷方式、开启「随游戏自动启停」，并支持系统「已安装的应用」一键卸载 |
+| **绿色免安装版** | `AgainstTheStorm-Helper-v1.1.0-Portable.zip` | 解压到任意文件夹，双击 `风暴之城决策助手.exe` 或 `启动助手.bat` 即可直接运行 |
 
 > 首次运行 Windows SmartScreen 可能会提示“未知发布者”（个人开源软件无付费代码签名），点击「更多信息 → 仍要运行」即可。
 
@@ -36,9 +38,9 @@
 ## 运行环境要求
 
 - **操作系统**：Windows 10 / Windows 11（64 位）
-- **运行库**：无需额外安装（使用 Windows 自带 .NET Framework 4.8 与系统中文 OCR 引擎）
+- **运行库**：无需额外安装（使用 Windows 自带 .NET Framework 4.8 与系统原生中/英文 OCR 引擎）
 - **游戏设置建议**：
-  - 游戏语言：**简体中文**（用于 OCR 画面识别）
+  - 游戏语言：**简体中文 / English 双语支持**（标题栏 `中 / EN` 一键切换，数据库与 OCR 均同时支持中英文识别；若在中文系统上游玩英文版游戏，建议在 Windows「时间和语言 → 语言和区域」中添加 `English (United States)` OCR 组件以获得最佳英文画面识别率）
   - 显示模式：**无边框窗口 / 窗口模式**（便于悬浮窗置顶显示）
 - **适配游戏版本**：内置 `v1.11.5R`（含全部 DLC）完整数据，后续游戏更新可通过 `更新游戏数据.bat` 自动从本机 Steam 客户端重新提取。
 
@@ -47,7 +49,7 @@
 ## 核心功能
 
 ### 1. 弹幕式背景透明极简 HUD
-- 类似「哔哩哔哩直播姬」弹幕窗设计：**背景透明度 `8% ~ 100%` 自由调节，文字始终 100% 不透明并带黑色描边阴影**，压在游戏画面上依然清晰可读；
+- 类似「哔哩哔哩直播姬」弹幕窗设计：支持 **`中 / EN` 一键双语切换**（默认跟随系统语言），背景透明度 `8% ~ 100%` 自由调节，文字始终 100% 不透明并带黑色描边阴影；
 - 支持 **悬停高清（👁）**、**窗口置顶（📌）**、**收起迷你胶囊（➖）** 与 **`Alt+Q` 全局呼出/隐藏**；
 - 三种模式一键切换：**极简悬浮 HUD** ↔ **顶部迷你胶囊** ↔ **完整五合一工作台**。
 
@@ -62,7 +64,7 @@
 - **加成爆发 / 专精联动（14 分）** & **稀缺度 / 星级提升（10 分）**。
 
 ### 3. Windows 原生 OCR 实时同步 + 自动记入已选项
-- 解决游戏连续选择蓝图/基石/女王指令时不立刻落盘 `Save.save` 的痛点：纯内存调用系统中文 OCR（1:1 裁剪中央弹窗区，单次约 `60 ms`），**不读内存、不改游戏文件**；
+- 解决游戏连续选择蓝图/基石/女王指令时不立刻落盘 `Save.save` 的痛点：纯内存调用系统原生中/英文 OCR（1:1 裁剪中央弹窗区，单次约 `60 ms`），**不读内存、不改游戏文件**；
 - 自动过滤游戏边缘常驻 HUD（顶部资源栏、右上角指令追踪栏、左上角头像），精准区分「声望奖励 / 选择一块基石 / 选择一个指令」；
 - **无需再手动点「选」**：鼠标点击卡片「选择」按钮（严格排除「拒绝 / 重选 / 关闭」）并确认弹窗切换/关闭后自动记入本局，顶部提供 15 秒绿色提示条与一键 **「撤销」**；
 - 游戏随后写入 `Save.save` 时自动对账校准。
@@ -93,14 +95,14 @@
 环境要求：Windows 10/11（自带 `csc.exe` 与 .NET Framework 4.8）。如需更新游戏数据需安装 Python 3。
 
 ```powershell
-# 1. 编译主程序并运行 18 组自动化自检（不修改游戏文件）
+# 1. 编译主程序并运行 19 组自动化自检（含中英双语一致性和双语 OCR 验证，不修改游戏文件）
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 # 2. 游戏大版本更新后，自动定位 Steam 游戏目录重新提取数据并重编译
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -UpdateData
 
 # 3. 打包单文件一键安装包(.exe)与绿色免安装版(.zip)到 dist\
-powershell -ExecutionPolicy Bypass -File .\tools\package_release.ps1 -Version "1.0.0"
+powershell -ExecutionPolicy Bypass -File .\tools\package_release.ps1 -Version "1.1.0"
 ```
 
 ---

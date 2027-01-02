@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = '1.0.0'
+    [string]$Version = '1.1.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -95,28 +95,34 @@ $szSetupMB = [math]::Round((Get-Item $setupPath).Length / 1MB, 2)
 $szZipMB = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
 
 $notes = @"
-## 《风暴之城》独立桌面决策助手 v$Version
+## 《风暴之城》独立桌面决策助手 v$Version（中 / EN 双语版）
 
-原生 Windows 桌面游戏伴侣，**免 Steam Mod、不注入游戏进程、不修改游戏文件、不影响成就**。内置完整 **v1.11.5R（含全部 DLC）** 游戏数据库。
+原生 Windows 桌面游戏伴侣，**免 Steam Mod、不注入游戏进程、不修改游戏文件、不影响成就**。内置完整 **v1.11.5R（含全部 DLC）** 中英双语游戏数据库。
 
-### 下载说明（二选一）
-- **推荐：``$ghSetupName``**（风暴之城决策助手 v$Version 一键安装包，$szSetupMB MB）
+### v1.1.0 新增亮点
+- **完整中英双语支持（简体中文 ↔ English）**：标题栏右上角新增 ``EN / 中`` 一键实时切换按钮，默认跟随系统语言并持久化保存；英文模式下界面、五维评分说明、体检报告与五栏产业链思维导图均为纯英文（0 中文残留）。
+- **全量官方英文数据库**：从游戏 ``resources.assets`` 补充提取全部描述、分类、标签、需求、地图节点、生态土壤等级、**98 个森林谜团**与 **354 个空地事件/废墟**的官方英文文本。
+- **双语实时 OCR 弹窗识别**：支持双 OCR 引擎自动切换与跨语言回退，同时识别中英文蓝图/基石/女王指令弹窗及 ``Pick / Decline / Reroll`` 按钮。
+- **双语安装向导**：单文件安装/卸载向导自动适配系统语言，支持右上角切换 ``English / 简体中文``。
+
+### 下载说明（二选一 / Downloads）
+- **推荐：``$ghSetupName``**（一键安装包 / Graphical Setup，$szSetupMB MB）
   - 单文件图形安装向导，无需管理员权限，自动创建桌面/开始菜单快捷方式、可选开启「随 Steam 游戏自动启停」，并在 Windows「已安装的应用」中注册一键卸载。
-- **便携：``$ghZipName``**（风暴之城决策助手 v$Version 绿色免安装版，$szZipMB MB）
+- **便携：``$ghZipName``**（绿色免安装版 / Portable ZIP，$szZipMB MB）
   - 解压到任意目录，双击 ``风暴之城决策助手.exe`` 或 ``启动助手.bat`` 即可运行。
 
-### 主要特性
-- **弹幕式背景透明极简 HUD**：类似直播姬弹幕窗，背景透明度 ``8%~100%`` 可调，文字始终高清不透明 + 描边阴影，支持悬停高清与 ``Alt+Q`` 全局呼出/隐藏。
-- **防断链五维评分引擎**：覆盖全部 **11 个生态群落专属特性**、**30+ 世界地图修正词条**、森林谜团、空地事件/废墟防重选、种族士气与阈值、库存加成爆发、燃料/口粮危机。
-- **Windows 原生 OCR 实时同步 & 自动记入已选项**：无需等游戏落盘，连续选蓝图/基石/女王指令实时刷新，精准识别点击「选择」并自动记入本局（拦截「拒绝/重选/关闭」），支持 15 秒内一键撤销。
-- **交互式产业链思维导图**：五栏横向贝塞尔 S 曲线流程图，支持点击节点钻取、缩放拖拽与断链红虚线标记。
-- **随 Steam 游戏自动启停**：极低开销三级轻量探测（``FindWindow`` + ``SYNCHRONIZE`` PID 检测），不抢 Unity 焦点、不拖慢游戏启动。
-
-### 运行环境要求
+### 运行环境要求 / Requirements
 - Windows 10 / 11（64 位），免装额外运行库（使用系统自带 .NET Framework 4.8 与 Windows OCR）
-- 游戏语言设为 **简体中文**，显示模式推荐 **无边框窗口 / 窗口模式**
+- 游戏语言支持 **简体中文 / English**（显示模式推荐 **无边框窗口 / 窗口模式**）；若在中文系统上游玩英文版游戏，建议在 Windows「语言和区域」中添加 ``English (United States)`` OCR 组件以获得最佳识别率
 
-### SHA256 校验值
+---
+
+### English Summary
+Native Windows companion app for **Against the Storm** (no Steam mod, no memory injection, no game file modifications, achievements safe) with **full Chinese / English bilingual UI**, official **v1.11.5R (all DLCs)** bilingual database, 5D anti-broken-chain scoring, interactive supply-chain flowchart, danmaku-style transparent HUD, and dual-language Windows OCR modal sync.
+- Toggle UI language anytime via the **``EN / 中``** button on the title bar.
+- Download either **``$ghSetupName``** (recommended installer, no admin rights) or **``$ghZipName``** (portable).
+
+### SHA256 Checksums
 - ``$ghSetupName`` / ``$setupName``: ``$shaSetup``
 - ``$ghZipName`` / ``$zipName``: ``$shaZip``
 "@

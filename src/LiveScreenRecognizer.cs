@@ -29,6 +29,8 @@ namespace AtsHelper
     {
         public string Id { get; set; }
         public string TitleZh { get; set; }
+        public string TitleEn { get; set; }
+        public string DisplayTitle { get { return Loc.Pick(TitleZh, !string.IsNullOrEmpty(TitleEn) ? TitleEn : TitleZh); } }
         public double NormX { get; set; }
         public double NormY { get; set; }
         public double SelectBtnCenterY { get; set; }
@@ -96,7 +98,9 @@ namespace AtsHelper
         private static extern bool IsWindowVisible(IntPtr hWnd);
 
         private readonly object _syncLock = new object();
-        private OcrEngine _ocrEngine;
+        private OcrEngine _ocrZh;
+        private OcrEngine _ocrEn;
+        private bool _ocrTriedInit = false;
         private ulong _lastHash = 0;
         private bool _hasLastHash = false;
         private bool _needsSettleVerify = false;
@@ -111,23 +115,208 @@ namespace AtsHelper
             '|', '/', '\\', ';', '；', '+', '*', '~', '～', '`', '^'
         };
 
+        private static readonly string[] EnglishBoilerplate = new string[]
+        {
+            "canproduce", "rainengine", "drizzlewater", "clearancewater", "stormwater",
+            "objective", "rewards", "reward", "pick", "choose", "select",
+            "decline", "reroll", "skip", "thequeensenvoy", "queensenvoy",
+            "reputationbonus", "chooseacornerstone", "chooseanorder", "forsakenaltar"
+        };
+
         private OcrEngine EnsureOcrEngine()
         {
-            if (_ocrEngine != null) return _ocrEngine;
-            try
+            if (!_ocrTriedInit)
             {
-                var lang = new Language("zh-Hans-CN");
-                if (OcrEngine.IsLanguageSupported(lang))
-                    _ocrEngine = OcrEngine.TryCreateFromLanguage(lang);
-            }
-            catch { }
-
-            if (_ocrEngine == null)
-            {
-                try { _ocrEngine = OcrEngine.TryCreateFromUserProfileLanguages(); }
+                _ocrTriedInit = true;
+                try
+                {
+                    var zhLang = new Language("zh-Hans-CN");
+                    if (OcrEngine.IsLanguageSupported(zhLang))
+                        _ocrZh = OcrEngine.TryCreateFromLanguage(zhLang);
+                }
                 catch { }
+
+                try
+                {
+                    var enLang = new Language("en-US");
+                    if (OcrEngine.IsLanguageSupported(enLang))
+                        _ocrEn = OcrEngine.TryCreateFromLanguage(enLang);
+                }
+                catch { }
+
+                if (_ocrEn == null)
+                {
+                    try
+                    {
+                        foreach (var l in OcrEngine.AvailableRecognizerLanguages)
+                        {
+                            if (l.LanguageTag.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+                            {
+                                _ocrEn = OcrEngine.TryCreateFromLanguage(l);
+                                if (_ocrEn != null) break;
+                            }
+                        }
+                    }
+                    catch { }
+                }
+
+                if (_ocrZh == null && _ocrEn == null)
+                {
+                    try { _ocrZh = OcrEngine.TryCreateFromUserProfileLanguages(); }
+                    catch { }
+                }
             }
-            return _ocrEngine;
+
+            return Loc.IsEn ? (_ocrEn ?? _ocrZh) : (_ocrZh ?? _ocrEn);
+        }
+
+        private OcrEngine GetAltOcrEngine(OcrEngine primary)
+        {
+            OcrEngine alt = Loc.IsEn ? _ocrZh : _ocrEn;
+            return (alt != null && alt != primary) ? alt : null;
+        }
+
+        public static string AsciiSkeleton(string input)
+        {
+            if (string.IsNullOrEmpty(input)) return "";
+            var sb = new StringBuilder(input.Length);
+            for (int i = 0; i < input.Length; i++)
+            {
+                char ch = input[i];
+                if (ch >= 'A' && ch <= 'Z') ch = (char)(ch + 32);
+                if (ch == '0') ch = 'o';
+                else if (ch == '1' || ch == 'l') ch = 'i';
+                if ((ch >= 'a' && ch <= 'z') || (ch >= '2' && ch <= '9'))
+                    sb.Append(ch);
+            }
+            return sb.ToString();
+        }
+
+        private static bool IsEnglishBoilerplate(string cleanLower)
+        {
+            if (string.IsNullOrEmpty(cleanLower)) return false;
+            for (int i = 0; i < EnglishBoilerplate.Length; i++)
+            {
+                if (cleanLower == EnglishBoilerplate[i] || (cleanLower.Length >= 10 && cleanLower.StartsWith(EnglishBoilerplate[i])))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IsSelectButtonText(string c)
+        {
+            if (string.IsNullOrEmpty(c)) return false;
+            if (c == "选择" || (c.Length <= 4 && c.EndsWith("选择"))) return true;
+            string sk = AsciiSkeleton(c);
+            return sk == "pick" || sk == "choose" || sk == "seiect";
+        }
+
+        private static bool IsUtilityActionText(string c)
+        {
+            if (string.IsNullOrEmpty(c)) return false;
+            if (c == "拒绝" || c.StartsWith("重选") || c == "跳过") return true;
+            string sk = AsciiSkeleton(c);
+            return sk == "deciine" || sk.StartsWith("reroii") || sk == "skip";
+        }
+
+        private static bool ContainsCjk(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] >= '\u4e00' && s[i] <= '\u9fff') return true;
+            }
+            return false;
+        }
+
+        private static List<OcrLineBox> BuildCandidateSpans(List<OcrLineBox> lines, double minY, double maxY, double minX, double maxX)
+        {
+            var filtered = new List<OcrLineBox>();
+            foreach (var ln in lines)
+            {
+                if (ln.NormY < minY || ln.NormY > maxY) continue;
+                if (ln.NormCenterX < minX || ln.NormCenterX > maxX) continue;
+                filtered.Add(ln);
+            }
+
+            var spans = new List<OcrLineBox>(filtered);
+            for (int i = 0; i < filtered.Count; i++)
+            {
+                var a = filtered[i];
+                if (ContainsCjk(a.Clean) || a.Clean.Length < 2 || a.Clean.Length > 26) continue;
+                for (int j = 0; j < filtered.Count; j++)
+                {
+                    if (i == j) continue;
+                    var b = filtered[j];
+                    if (ContainsCjk(b.Clean) || b.Clean.Length < 2 || b.Clean.Length > 26) continue;
+                    double dy = b.NormY - a.NormY;
+                    if (dy >= 0.015 && dy <= 0.068 && Math.Abs(a.NormCenterX - b.NormCenterX) <= 0.045)
+                    {
+                        spans.Add(new OcrLineBox
+                        {
+                            Text = a.Text + " " + b.Text,
+                            Clean = a.Clean + b.Clean,
+                            NormX = Math.Min(a.NormX, b.NormX),
+                            NormY = a.NormY,
+                            NormMaxX = Math.Max(a.NormMaxX, b.NormMaxX),
+                            NormMaxY = b.NormMaxY,
+                            NormCenterX = (a.NormCenterX + b.NormCenterX) * 0.5,
+                            NormCenterY = a.NormCenterY
+                        });
+                    }
+                }
+            }
+            return spans;
+        }
+
+        private static int MatchNameDistance(string candClean, string zhName, string enName)
+        {
+            if (string.IsNullOrEmpty(candClean)) return 99;
+            string cl = candClean.ToLowerInvariant();
+            string candSkel = AsciiSkeleton(candClean);
+
+            if (!string.IsNullOrEmpty(zhName))
+            {
+                string zn = CleanText(zhName);
+                if (zn.Length >= 2)
+                {
+                    if (candClean == zn) return 0;
+                    if (ContainsCjk(candClean) && zn.Length >= 4 && candClean.Length >= zn.Length - 1 && candClean.Length <= zn.Length + 2)
+                    {
+                        int dz = Levenshtein(candClean, zn);
+                        if (dz <= 1) return dz;
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(enName) && candSkel.Length >= 3)
+            {
+                string enClean = CleanText(enName).ToLowerInvariant();
+                if (enClean.Length >= 2 && cl == enClean) return 0;
+
+                string targetSkel = AsciiSkeleton(enName);
+                if (targetSkel.Length >= 4)
+                {
+                    if (candSkel == targetSkel) return 0;
+                    if (targetSkel.Length >= 6 && Math.Abs(candSkel.Length - targetSkel.Length) <= 5)
+                    {
+                        bool cjkCorruptedEn = ContainsCjk(candClean) && candSkel.Length >= 8 && targetSkel.Length >= 10;
+                        int maxD = targetSkel.Length >= 14
+                            ? Math.Min(5, targetSkel.Length / 4)
+                            : (targetSkel.Length >= 11 ? Math.Min(4, targetSkel.Length / 5) : (cjkCorruptedEn ? 3 : 1));
+                        bool prefixOk = cjkCorruptedEn
+                            ? candSkel.Substring(0, 2) == targetSkel.Substring(0, 2)
+                            : (targetSkel.Length < 11 || candSkel.Substring(0, Math.Min(4, candSkel.Length)) == targetSkel.Substring(0, 4));
+                        if (prefixOk)
+                        {
+                            int de = Levenshtein(candSkel, targetSkel);
+                            if (de <= maxD) return de;
+                        }
+                    }
+                }
+            }
+
+            return 99;
         }
 
         public RecognizeResult CaptureAndRecognize(IntPtr gameHwnd, IntPtr helperHwnd, bool helperVisible, GameDatabase db, bool forceScan)
@@ -295,14 +484,16 @@ namespace AtsHelper
             try
             {
                 OcrResult ocrRes;
+                OcrEngine altEngine = null;
                 lock (_syncLock)
                 {
                     var engine = EnsureOcrEngine();
                     if (engine == null)
                     {
-                        result.ErrorMessage = "Windows OCR zh-Hans-CN language engine unavailable";
+                        result.ErrorMessage = "Windows OCR language engine unavailable";
                         return result;
                     }
+                    altEngine = GetAltOcrEngine(engine);
 
                     byte[] bmpBytes;
                     using (var ms = new MemoryStream())
@@ -325,13 +516,30 @@ namespace AtsHelper
                         using (SoftwareBitmap softBmp = AwaitWinRt(decoder.GetSoftwareBitmapAsync()))
                         {
                             ocrRes = AwaitWinRt(engine.RecognizeAsync(softBmp));
+                            var lines = ExtractLines(ocrRes, offsetX, offsetY, fullW, fullH);
+                            result.RawLinesCount = lines.Count;
+                            ClassifyAndMatch(lines, db, result);
+
+                            // If dual Windows OCR packs (zh-Hans-CN & en-US) are installed and primary found no modal, retry once with the alternate pack
+                            if (result.DialogKind == RecognizedDialogKind.None && altEngine != null)
+                            {
+                                var altOcr = AwaitWinRt(altEngine.RecognizeAsync(softBmp));
+                                var altLines = ExtractLines(altOcr, offsetX, offsetY, fullW, fullH);
+                                var altResult = new RecognizeResult();
+                                ClassifyAndMatch(altLines, db, altResult);
+                                if (altResult.DialogKind != RecognizedDialogKind.None && altResult.Cards.Count > 0)
+                                {
+                                    result.DialogKind = altResult.DialogKind;
+                                    result.Cards = altResult.Cards;
+                                    result.SelectRowCenterY = altResult.SelectRowCenterY;
+                                    result.BottomActionRowY = altResult.BottomActionRowY;
+                                    result.RawLinesCount = altLines.Count;
+                                    result.DebugLines = altResult.DebugLines;
+                                }
+                            }
                         }
                     }
                 }
-
-                var lines = ExtractLines(ocrRes, offsetX, offsetY, fullW, fullH);
-                result.RawLinesCount = lines.Count;
-                ClassifyAndMatch(lines, db, result);
             }
             catch (Exception ex)
             {
@@ -376,34 +584,62 @@ namespace AtsHelper
 
             foreach (var line in ocrRes.Lines)
             {
-                var sb = new StringBuilder();
-                double minX = double.MaxValue, minY = double.MaxValue, maxX = 0, maxY = 0;
+                if (line.Words == null || line.Words.Count == 0) continue;
+
+                // Split merged cross-column text chunks (common with zh-Hans-CN OCR on English multi-card modals)
+                var segments = new List<List<OcrWord>>();
+                var curSeg = new List<OcrWord>();
+                double prevRight = 0;
+                double avgH = 18.0;
                 foreach (var w in line.Words)
                 {
-                    sb.Append(w.Text);
-                    var br = w.BoundingRect;
-                    if (br.X < minX) minX = br.X;
-                    if (br.Y < minY) minY = br.Y;
-                    if (br.X + br.Width > maxX) maxX = br.X + br.Width;
-                    if (br.Y + br.Height > maxY) maxY = br.Y + br.Height;
+                    if (w.BoundingRect.Height > 0) avgH = w.BoundingRect.Height;
+                    if (curSeg.Count > 0)
+                    {
+                        double gap = w.BoundingRect.X - prevRight;
+                        if (gap > Math.Max(avgH * 1.9, fw * 0.032))
+                        {
+                            segments.Add(curSeg);
+                            curSeg = new List<OcrWord>();
+                        }
+                    }
+                    curSeg.Add(w);
+                    double right = w.BoundingRect.X + w.BoundingRect.Width;
+                    if (right > prevRight || curSeg.Count == 1) prevRight = right;
                 }
-                if (sb.Length == 0 || minX == double.MaxValue) continue;
+                if (curSeg.Count > 0) segments.Add(curSeg);
 
-                string raw = sb.ToString();
-                string clean = CleanText(raw);
-                if (clean.Length == 0) continue;
-
-                list.Add(new OcrLineBox
+                foreach (var seg in segments)
                 {
-                    Text = raw,
-                    Clean = clean,
-                    NormX = (minX + offsetX) / fw,
-                    NormY = (minY + offsetY) / fh,
-                    NormMaxX = (maxX + offsetX) / fw,
-                    NormMaxY = (maxY + offsetY) / fh,
-                    NormCenterX = (((minX + maxX) * 0.5) + offsetX) / fw,
-                    NormCenterY = (((minY + maxY) * 0.5) + offsetY) / fh
-                });
+                    var sb = new StringBuilder();
+                    double minX = double.MaxValue, minY = double.MaxValue, maxX = 0, maxY = 0;
+                    foreach (var w in seg)
+                    {
+                        sb.Append(w.Text);
+                        var br = w.BoundingRect;
+                        if (br.X < minX) minX = br.X;
+                        if (br.Y < minY) minY = br.Y;
+                        if (br.X + br.Width > maxX) maxX = br.X + br.Width;
+                        if (br.Y + br.Height > maxY) maxY = br.Y + br.Height;
+                    }
+                    if (sb.Length == 0 || minX == double.MaxValue) continue;
+
+                    string raw = sb.ToString();
+                    string clean = CleanText(raw);
+                    if (clean.Length == 0) continue;
+
+                    list.Add(new OcrLineBox
+                    {
+                        Text = raw,
+                        Clean = clean,
+                        NormX = (minX + offsetX) / fw,
+                        NormY = (minY + offsetY) / fh,
+                        NormMaxX = (maxX + offsetX) / fw,
+                        NormMaxY = (maxY + offsetY) / fh,
+                        NormCenterX = (((minX + maxX) * 0.5) + offsetX) / fw,
+                        NormCenterY = (((minY + maxY) * 0.5) + offsetY) / fh
+                    });
+                }
             }
             return list;
         }
@@ -453,31 +689,32 @@ namespace AtsHelper
             foreach (var ln in dialogLines)
             {
                 string c = ln.Clean;
-                if (ln.NormY >= 0.025 && ln.NormY <= 0.26 && ln.NormCenterX >= 0.18 && ln.NormCenterX <= 0.78 && c.Length <= 12 && !c.Contains("女王的特使"))
+                string cl = c.ToLowerInvariant();
+                if (ln.NormY >= 0.025 && ln.NormY <= 0.26 && ln.NormCenterX >= 0.18 && ln.NormCenterX <= 0.78 && c.Length <= 26 && !c.Contains("女王的特使") && !cl.Contains("queensenvoy"))
                 {
-                    if (c.Contains("声望奖励"))
+                    if (c.Contains("声望奖励") || cl.Contains("reputationbonus") || cl.Contains("chooseblueprint"))
                         titleBp = true;
-                    else if (c.Contains("选择一块基石") || c.Contains("被遗弃的祭坛"))
+                    else if (c.Contains("选择一块基石") || c.Contains("被遗弃的祭坛") || cl.Contains("chooseacornerstone") || cl.Contains("forsakenaltar"))
                         titleCs = true;
-                    else if (c.Contains("选择一个指令") || c.Contains("选择指令"))
+                    else if (c.Contains("选择一个指令") || c.Contains("选择指令") || cl.Contains("chooseanorder"))
                         titleOrderPick = true;
                 }
                 if (ln.NormY >= 0.08 && ln.NormY <= 0.38 && ln.NormX >= 0.14 && ln.NormX <= 0.76)
                 {
-                    if (c.Contains("可用蓝图中选择一个") || c.Contains("你的声望增长了"))
+                    if (c.Contains("可用蓝图中选择一个") || c.Contains("你的声望增长了") || cl.Contains("yourrenown") || cl.Contains("availableblueprints") || cl.Contains("essentialblueprints"))
                         bodyBp = true;
-                    if (c.Contains("提供了一块基石") || c.Contains("收下这块基石") || c.Contains("被弃之神的女祭司"))
+                    if (c.Contains("提供了一块基石") || c.Contains("收下这块基石") || c.Contains("被弃之神的女祭司") || cl.Contains("cornerstone") || cl.Contains("priestessoftheforsaken"))
                         bodyCs = true;
-                    if (c.Contains("下达了新指令") || c.Contains("剩下的将被送往其他定居点"))
+                    if (c.Contains("下达了新指令") || c.Contains("剩下的将被送往其他定居点") || cl.Contains("sendsyouneworders") || cl.Contains("othersettlements"))
                         bodyOrderPick = true;
                 }
-                if (c.Contains("可生产") || c.Contains("雨发动机"))
+                if (c.Contains("可生产") || c.Contains("雨发动机") || cl.Contains("canproduce") || cl.Contains("rainengine"))
                     bpCueCount++;
-                if (c == "目标" && ln.NormCenterX >= 0.14 && ln.NormCenterX <= 0.78)
+                if ((c == "目标" || cl == "objective") && ln.NormCenterX >= 0.14 && ln.NormCenterX <= 0.78)
                     goalCenters.Add(ln.NormCenterX);
-                if (c == "奖励" && ln.NormCenterX >= 0.14 && ln.NormCenterX <= 0.78)
+                if ((c == "奖励" || cl == "rewards" || cl == "reward") && ln.NormCenterX >= 0.14 && ln.NormCenterX <= 0.78)
                     rewardCenters.Add(ln.NormCenterX);
-                if (ln.NormY >= 0.60 && (c == "选择" || (c.Length <= 4 && c.EndsWith("选择"))))
+                if (ln.NormY >= 0.60 && IsSelectButtonText(c))
                     selectBtnCount++;
             }
 
@@ -529,11 +766,11 @@ namespace AtsHelper
             if (result.Cards == null || result.Cards.Count == 0) return;
 
             var selectLines = dialogLines
-                .Where(ln => ln.NormY >= 0.54 && (ln.Clean == "选择" || (ln.Clean.Length <= 4 && ln.Clean.EndsWith("选择"))))
+                .Where(ln => ln.NormY >= 0.54 && IsSelectButtonText(ln.Clean))
                 .ToList();
 
             var utilityLines = dialogLines
-                .Where(ln => ln.NormY >= 0.70 && (ln.Clean == "拒绝" || ln.Clean.StartsWith("重选") || ln.Clean == "跳过"))
+                .Where(ln => ln.NormY >= 0.70 && IsUtilityActionText(ln.Clean))
                 .ToList();
             if (utilityLines.Count > 0)
                 result.BottomActionRowY = utilityLines.Min(x => x.NormY);
@@ -624,14 +861,15 @@ namespace AtsHelper
         private static List<RecognizedCard> MatchBuildings(List<OcrLineBox> lines, GameDatabase db)
         {
             var matched = new Dictionary<string, RecognizedCard>(StringComparer.OrdinalIgnoreCase);
+            var spans = BuildCandidateSpans(lines, 0.20, 0.72, 0.13, 0.79);
 
-            foreach (var ln in lines)
+            foreach (var ln in spans)
             {
-                if (ln.NormY < 0.20 || ln.NormY > 0.72) continue;
-                if (ln.NormCenterX < 0.13 || ln.NormCenterX > 0.79) continue;
                 string c = ln.Clean;
-                if (c.Length < 2 || c.Length > 12) continue;
-                if (c == "选择" || c.Contains("可生产") || c.Contains("雨发动机") || c.Contains("声望奖励") || c.Contains("女王的特使"))
+                string cl = c.ToLowerInvariant();
+                if (c.Length < 2 || c.Length > 36) continue;
+                if (IsSelectButtonText(c) || IsUtilityActionText(c) || IsEnglishBoilerplate(cl)
+                    || c.Contains("可生产") || c.Contains("雨发动机") || c.Contains("声望奖励") || c.Contains("女王的特使"))
                     continue;
 
                 BuildingInfo bestBldg = null;
@@ -639,25 +877,13 @@ namespace AtsHelper
 
                 foreach (var b in db.Buildings)
                 {
-                    if (!b.IsActive || string.IsNullOrEmpty(b.ZhName)) continue;
-                    string bn = CleanText(b.ZhName);
-                    if (bn.Length < 2) continue;
-
-                    if (c == bn)
+                    if (!b.IsActive) continue;
+                    int d = MatchNameDistance(c, b.ZhName, b.EnName);
+                    if (d < bestDist)
                     {
+                        bestDist = d;
                         bestBldg = b;
-                        bestDist = 0;
-                        break;
-                    }
-
-                    if (bn.Length >= 4 && c.Length >= bn.Length && c.Length <= bn.Length + 1)
-                    {
-                        int d = Levenshtein(c, bn);
-                        if (d <= 1 && d < bestDist)
-                        {
-                            bestDist = d;
-                            bestBldg = b;
-                        }
+                        if (d == 0) break;
                     }
                 }
 
@@ -670,6 +896,7 @@ namespace AtsHelper
                         {
                             Id = bestBldg.Id,
                             TitleZh = bestBldg.ZhName,
+                            TitleEn = bestBldg.EnName,
                             NormX = ln.NormCenterX,
                             NormY = ln.NormY,
                             EditDistance = bestDist
@@ -684,14 +911,15 @@ namespace AtsHelper
         private static List<RecognizedCard> MatchEffects(List<OcrLineBox> lines, GameDatabase db)
         {
             var matched = new Dictionary<string, RecognizedCard>(StringComparer.OrdinalIgnoreCase);
+            var spans = BuildCandidateSpans(lines, 0.18, 0.72, 0.13, 0.79);
 
-            foreach (var ln in lines)
+            foreach (var ln in spans)
             {
-                if (ln.NormY < 0.18 || ln.NormY > 0.72) continue;
-                if (ln.NormCenterX < 0.13 || ln.NormCenterX > 0.79) continue;
                 string c = ln.Clean;
-                if (c.Length < 2 || c.Length > 18) continue;
-                if (c == "选择" || c == "基石" || c == "跳过" || c == "刷新" || c.Contains("选择一项") || c.Contains("年度基石"))
+                string cl = c.ToLowerInvariant();
+                if (c.Length < 2 || c.Length > 42) continue;
+                if (IsSelectButtonText(c) || IsUtilityActionText(c) || IsEnglishBoilerplate(cl)
+                    || c == "基石" || c.Contains("选择一项") || c.Contains("年度基石") || c.Contains("女王的特使"))
                     continue;
 
                 EffectInfo bestEff = null;
@@ -699,28 +927,12 @@ namespace AtsHelper
 
                 foreach (var ef in db.Effects)
                 {
-                    if (string.IsNullOrEmpty(ef.ZhName)) continue;
-                    string en = CleanText(ef.ZhName);
-                    if (en.Length < 2) continue;
-
-                    if (c == en)
+                    if (string.IsNullOrEmpty(ef.ZhName) && string.IsNullOrEmpty(ef.EnName)) continue;
+                    int d = MatchNameDistance(c, ef.ZhName, ef.EnName);
+                    if (d < bestDist || (d == 0 && bestDist == 0 && (bestEff == null || ef.Rarity > bestEff.Rarity)))
                     {
-                        if (bestEff == null || bestDist > 0 || ef.Rarity > bestEff.Rarity)
-                        {
-                            bestEff = ef;
-                            bestDist = 0;
-                        }
-                        continue;
-                    }
-
-                    if (bestDist > 0 && en.Length >= 4 && c.Length >= en.Length - 1 && c.Length <= en.Length + 2)
-                    {
-                        int d = Levenshtein(c, en);
-                        if (d <= 1 && d < bestDist)
-                        {
-                            bestDist = d;
-                            bestEff = ef;
-                        }
+                        bestDist = d;
+                        bestEff = ef;
                     }
                 }
 
@@ -733,6 +945,7 @@ namespace AtsHelper
                         {
                             Id = bestEff.Id,
                             TitleZh = bestEff.ZhName,
+                            TitleEn = bestEff.EnName,
                             NormX = ln.NormCenterX,
                             NormY = ln.NormY,
                             EditDistance = bestDist
@@ -747,14 +960,16 @@ namespace AtsHelper
         private static List<RecognizedCard> MatchOrders(List<OcrLineBox> lines, GameDatabase db, List<double> colCenters)
         {
             var matched = new Dictionary<string, RecognizedCard>(StringComparer.OrdinalIgnoreCase);
+            var spans = BuildCandidateSpans(lines, 0.22, 0.68, 0.14, 0.78);
 
-            foreach (var ln in lines)
+            foreach (var ln in spans)
             {
-                if (ln.NormY < 0.22 || ln.NormY > 0.68) continue;
-                if (ln.NormCenterX < 0.14 || ln.NormCenterX > 0.78 || ln.NormX >= 0.76) continue;
+                if (ln.NormX >= 0.76) continue;
                 string c = ln.Clean;
-                if (c.Length < 2 || c.Length > 18) continue;
-                if (c == "目标" || c == "奖励" || c == "选择" || c == "指令" || c.Contains("选择一个指令") || c.Contains("女王的特使"))
+                string cl = c.ToLowerInvariant();
+                if (c.Length < 2 || c.Length > 40) continue;
+                if (IsSelectButtonText(c) || IsUtilityActionText(c) || IsEnglishBoilerplate(cl)
+                    || c == "目标" || c == "奖励" || c == "指令" || c.Contains("选择一个指令") || c.Contains("女王的特使"))
                     continue;
                 if (colCenters != null && colCenters.Count > 0 && !colCenters.Any(cx => Math.Abs(ln.NormCenterX - cx) <= 0.14))
                     continue;
@@ -764,25 +979,13 @@ namespace AtsHelper
 
                 foreach (var o in db.Orders)
                 {
-                    if (string.IsNullOrEmpty(o.ZhName)) continue;
-                    string on = CleanText(o.ZhName);
-                    if (on.Length < 2) continue;
-
-                    if (c == on)
+                    if (string.IsNullOrEmpty(o.ZhName) && string.IsNullOrEmpty(o.EnName)) continue;
+                    int d = MatchNameDistance(c, o.ZhName, o.EnName);
+                    if (d < bestDist)
                     {
+                        bestDist = d;
                         bestOrd = o;
-                        bestDist = 0;
-                        break;
-                    }
-
-                    if (on.Length >= 4 && c.Length >= on.Length - 1 && c.Length <= on.Length + 2)
-                    {
-                        int d = Levenshtein(c, on);
-                        if (d <= 1 && d < bestDist)
-                        {
-                            bestDist = d;
-                            bestOrd = o;
-                        }
+                        if (d == 0) break;
                     }
                 }
 
@@ -795,6 +998,7 @@ namespace AtsHelper
                         {
                             Id = bestOrd.Id,
                             TitleZh = bestOrd.ZhName,
+                            TitleEn = bestOrd.EnName,
                             NormX = ln.NormCenterX,
                             NormY = ln.NormY,
                             EditDistance = bestDist
@@ -812,7 +1016,7 @@ namespace AtsHelper
             int m = t.Length;
             if (n == 0) return m;
             if (m == 0) return n;
-            if (Math.Abs(n - m) > 2) return 3;
+            if (Math.Abs(n - m) > 5) return 6;
 
             int[] prev = new int[m + 1];
             int[] curr = new int[m + 1];

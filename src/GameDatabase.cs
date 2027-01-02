@@ -136,6 +136,7 @@ namespace AtsHelper
                 g.EnName = GetStr(d, "enName");
                 g.Category = GetStr(d, "category");
                 g.CategoryZh = GetStr(d, "categoryZh");
+                g.CategoryEn = GetStr(d, "categoryEn");
                 g.Eatable = GetBool(d, "eatable");
                 g.EatingFullness = GetDouble(d, "eatingFullness");
                 g.CanBeBurned = GetBool(d, "canBeBurned");
@@ -145,6 +146,7 @@ namespace AtsHelper
                 g.Order = GetInt(d, "order");
                 g.Tags = GetStrList(d, "tags");
                 g.DescZh = GetStr(d, "descZh");
+                g.DescEn = GetStr(d, "descEn");
                 db.Goods.Add(g);
                 db.GoodsById[g.Id] = g;
                 if (!string.IsNullOrEmpty(g.ShortId) && !db.GoodsByShortId.ContainsKey(g.ShortId))
@@ -165,7 +167,9 @@ namespace AtsHelper
                 var t = new BuildingTagInfo();
                 t.Id = GetStr(d, "id");
                 t.ZhName = GetStr(d, "zhName");
+                t.EnName = GetStr(d, "enName");
                 t.Tooltip = GetStr(d, "tooltip");
+                t.TooltipEn = GetStr(d, "tooltipEn");
                 t.Visible = GetBool(d, "visible");
                 db.BuildingTags.Add(t);
                 db.TagsById[t.Id] = t;
@@ -179,10 +183,15 @@ namespace AtsHelper
                 r.ZhName = GetStr(d, "zhName");
                 r.EnName = GetStr(d, "enName");
                 r.ShortDescZh = GetStr(d, "shortDescZh");
+                r.ShortDescEn = GetStr(d, "shortDescEn");
                 r.PassiveDescZh = GetStr(d, "passiveDescZh");
+                r.PassiveDescEn = GetStr(d, "passiveDescEn");
                 r.ResilienceZh = GetStr(d, "resilienceZh");
+                r.ResilienceEn = GetStr(d, "resilienceEn");
                 r.RevealDescZh = GetStr(d, "revealDescZh");
+                r.RevealDescEn = GetStr(d, "revealDescEn");
                 r.FirekeeperZh = GetStr(d, "firekeeperZh");
+                r.FirekeeperEn = GetStr(d, "firekeeperEn");
                 r.InitialResolve = GetDouble(d, "initialResolve");
                 r.ResolveThresholdStart = GetDouble(d, "resolveThresholdStart");
                 r.ResolveThresholdMax = GetDouble(d, "resolveThresholdMax");
@@ -198,8 +207,10 @@ namespace AtsHelper
                     {
                         TagId = GetStr(cd, "tagId"),
                         TagZh = GetStr(cd, "tagZh"),
+                        TagEn = GetStr(cd, "tagEn"),
                         BonusType = GetStr(cd, "bonusType"),
-                        BonusDesc = GetStr(cd, "bonusDesc")
+                        BonusDesc = GetStr(cd, "bonusDesc"),
+                        BonusDescEn = GetStr(cd, "bonusDescEn")
                     });
                 }
                 r.RacialBuildings = GetStrList(d, "racialBuildings");
@@ -216,7 +227,9 @@ namespace AtsHelper
                 b.ZhName = GetStr(d, "zhName");
                 b.EnName = GetStr(d, "enName");
                 b.CategoryZh = GetStr(d, "categoryZh");
+                b.CategoryEn = GetStr(d, "categoryEn");
                 b.DescZh = GetStr(d, "descZh");
+                b.DescEn = GetStr(d, "descEn");
                 b.IsActive = GetBool(d, "isActive");
                 b.CanBePicked = GetBool(d, "canBePicked");
                 b.InitiallyEssential = GetBool(d, "initiallyEssential");
@@ -240,6 +253,7 @@ namespace AtsHelper
                         Id = GetStr(sd, "id"),
                         NeedId = GetStr(sd, "needId"),
                         NeedZh = GetStr(sd, "needZh"),
+                        NeedEn = GetStr(sd, "needEn"),
                         IsGoodConsumed = GetBool(sd, "isGoodConsumed"),
                         RequiredGoods = ParseGoodAmounts(sd, "requiredGoods")
                     });
@@ -268,7 +282,9 @@ namespace AtsHelper
                 bm.ZhName = GetStr(d, "zhName");
                 bm.EnName = GetStr(d, "enName");
                 bm.DescZh = GetStr(d, "descZh");
+                bm.DescEn = GetStr(d, "descEn");
                 bm.SoilGradeZh = GetStr(d, "soilGradeZh");
+                bm.SoilGradeEn = GetStr(d, "soilGradeEn");
                 bm.Trees = GetStrList(d, "trees");
                 bm.Deposits = GetStrList(d, "deposits");
                 bm.Ores = GetStrList(d, "ores");
@@ -280,7 +296,9 @@ namespace AtsHelper
                     {
                         Id = GetStr(bed, "id"),
                         ZhName = GetStr(bed, "zhName"),
-                        DescZh = GetStr(bed, "descZh")
+                        EnName = GetStr(bed, "enName"),
+                        DescZh = GetStr(bed, "descZh"),
+                        DescEn = GetStr(bed, "descEn")
                     });
                 }
                 db.Biomes.Add(bm);
@@ -296,6 +314,7 @@ namespace AtsHelper
                 e.ZhName = GetStr(d, "zhName");
                 e.EnName = GetStr(d, "enName");
                 e.DescZh = GetStr(d, "descZh");
+                e.DescEn = GetStr(d, "descEn");
                 e.Rarity = GetInt(d, "rarity");
                 e.BuyValue = GetInt(d, "buyValue");
                 e.IsPositive = GetBool(d, "isPositive");
@@ -315,6 +334,7 @@ namespace AtsHelper
                 o.ZhName = GetStr(d, "zhName");
                 o.EnName = GetStr(d, "enName");
                 o.CustomDescZh = GetStr(d, "customDescZh");
+                o.CustomDescEn = GetStr(d, "customDescEn");
                 o.Tiers = GetStrList(d, "tiers");
                 o.ExcludedBiomes = GetStrList(d, "excludedBiomes");
                 o.CanBeFailed = GetBool(d, "canBeFailed");
@@ -335,7 +355,9 @@ namespace AtsHelper
                     Id = GetStr(d, "id"),
                     Kind = GetStr(d, "kind"),
                     ZhName = GetStr(d, "zhName"),
+                    EnName = GetStr(d, "enName"),
                     DescZh = GetStr(d, "descZh"),
+                    DescEn = GetStr(d, "descEn"),
                     IsPositive = GetBool(d, "isPositive"),
                     Season = GetInt(d, "season"),
                     MinHostility = GetInt(d, "minHostility"),
@@ -358,11 +380,14 @@ namespace AtsHelper
                 {
                     Id = GetStr(d, "id"),
                     ZhName = GetStr(d, "zhName"),
+                    EnName = GetStr(d, "enName"),
                     DescZh = GetStr(d, "descZh"),
+                    DescEn = GetStr(d, "descEn"),
                     DangerLevel = GetInt(d, "dangerLevel"),
                     IsGladeEvent = GetBool(d, "isGladeEvent"),
                     RuinBuildingId = GetStr(d, "ruinBuildingId"),
-                    ActiveEffects = GetStrList(d, "activeEffects")
+                    ActiveEffects = GetStrList(d, "activeEffects"),
+                    ActiveEffectsEn = GetStrList(d, "activeEffectsEn")
                 };
                 foreach (var dd in GetDictList(d, "decisions"))
                 {
@@ -370,8 +395,10 @@ namespace AtsHelper
                     {
                         Index = GetInt(dd, "index"),
                         LabelZh = GetStr(dd, "labelZh"),
+                        LabelEn = GetStr(dd, "labelEn"),
                         WorkingTime = GetDouble(dd, "workingTime"),
-                        WorkingEffects = GetStrList(dd, "workingEffects")
+                        WorkingEffects = GetStrList(dd, "workingEffects"),
+                        WorkingEffectsEn = GetStrList(dd, "workingEffectsEn")
                     };
                     object rsObj;
                     if (dd.TryGetValue("requiredSlots", out rsObj) && rsObj is ArrayList)
@@ -544,11 +571,37 @@ namespace AtsHelper
             return goodId;
         }
 
+        public string GoodEn(string goodId)
+        {
+            if (string.IsNullOrEmpty(goodId)) return "";
+            GoodInfo g;
+            if (GoodsById.TryGetValue(goodId, out g)) return !string.IsNullOrEmpty(g.EnName) ? g.EnName : g.ZhName;
+            if (GoodsByShortId.TryGetValue(goodId, out g)) return !string.IsNullOrEmpty(g.EnName) ? g.EnName : g.ZhName;
+            return goodId;
+        }
+
+        public string GoodName(string goodId)
+        {
+            return Loc.Pick(GoodZh(goodId), GoodEn(goodId));
+        }
+
         public string BuildingZh(string buildingId)
         {
             if (string.IsNullOrEmpty(buildingId)) return "";
             BuildingInfo b;
             return BuildingsById.TryGetValue(buildingId, out b) ? b.ZhName : buildingId;
+        }
+
+        public string BuildingEn(string buildingId)
+        {
+            if (string.IsNullOrEmpty(buildingId)) return "";
+            BuildingInfo b;
+            return BuildingsById.TryGetValue(buildingId, out b) ? (!string.IsNullOrEmpty(b.EnName) ? b.EnName : b.ZhName) : buildingId;
+        }
+
+        public string BuildingName(string buildingId)
+        {
+            return Loc.Pick(BuildingZh(buildingId), BuildingEn(buildingId));
         }
 
         public string RaceZh(string raceId)
@@ -558,6 +611,18 @@ namespace AtsHelper
             return RacesById.TryGetValue(raceId, out r) ? r.ZhName : raceId;
         }
 
+        public string RaceEn(string raceId)
+        {
+            if (string.IsNullOrEmpty(raceId)) return "";
+            RaceInfo r;
+            return RacesById.TryGetValue(raceId, out r) ? (!string.IsNullOrEmpty(r.EnName) ? r.EnName : r.ZhName) : raceId;
+        }
+
+        public string RaceName(string raceId)
+        {
+            return Loc.Pick(RaceZh(raceId), RaceEn(raceId));
+        }
+
         public string BiomeZh(string biomeId)
         {
             if (string.IsNullOrEmpty(biomeId)) return "";
@@ -565,11 +630,59 @@ namespace AtsHelper
             return BiomesById.TryGetValue(biomeId, out bm) ? bm.ZhName : biomeId;
         }
 
+        public string BiomeEn(string biomeId)
+        {
+            if (string.IsNullOrEmpty(biomeId)) return "";
+            BiomeInfo bm;
+            return BiomesById.TryGetValue(biomeId, out bm) ? (!string.IsNullOrEmpty(bm.EnName) ? bm.EnName : bm.ZhName) : biomeId;
+        }
+
+        public string BiomeName(string biomeId)
+        {
+            return Loc.Pick(BiomeZh(biomeId), BiomeEn(biomeId));
+        }
+
         public string TagZh(string tagId)
         {
             if (string.IsNullOrEmpty(tagId)) return "";
             BuildingTagInfo t;
             return TagsById.TryGetValue(tagId, out t) ? t.ZhName : tagId;
+        }
+
+        public string TagEn(string tagId)
+        {
+            if (string.IsNullOrEmpty(tagId)) return "";
+            BuildingTagInfo t;
+            return TagsById.TryGetValue(tagId, out t) ? (!string.IsNullOrEmpty(t.EnName) ? t.EnName : t.ZhName) : tagId;
+        }
+
+        public string TagName(string tagId)
+        {
+            return Loc.Pick(TagZh(tagId), TagEn(tagId));
+        }
+
+        public string NeedName(string needId)
+        {
+            if (string.IsNullOrEmpty(needId)) return "";
+            NeedInfo n;
+            return NeedsById.TryGetValue(needId, out n) ? n.DisplayName : needId;
+        }
+
+        public string NeedCategoryName(string categoryId)
+        {
+            if (string.IsNullOrEmpty(categoryId)) return "";
+            foreach (var n in Needs)
+            {
+                if (string.Equals(n.Category, categoryId, StringComparison.OrdinalIgnoreCase))
+                    return n.DisplayCategory;
+            }
+            return categoryId.Replace(" Need Category", "");
+        }
+
+        public string NodeName(string modelId)
+        {
+            var n = FindNode(modelId);
+            return n != null ? n.DisplayName : modelId;
         }
 
         public MapNodeInfo FindNode(string modelId)
@@ -597,8 +710,10 @@ namespace AtsHelper
             {
                 Id = GetStr(d, "id"),
                 ZhName = GetStr(d, "zhName"),
+                EnName = GetStr(d, "enName"),
                 Category = GetStr(d, "category"),
                 CategoryZh = GetStr(d, "categoryZh"),
+                CategoryEn = GetStr(d, "categoryEn"),
                 SolveHunger = GetBool(d, "solveHunger"),
                 IsHouseBased = GetBool(d, "isHouseBased"),
                 GoodId = GetStr(d, "goodId"),
@@ -651,6 +766,7 @@ namespace AtsHelper
                 n.Id = GetStr(d, "id");
                 n.NodeType = nodeType;
                 n.ZhName = GetStr(d, "zhName");
+                n.EnName = GetStr(d, "enName");
                 n.SizeType = GetInt(d, "sizeType");
                 n.MinGradeLevel = GetInt(d, "minGradeLevel");
                 n.Charges = GetInt(d, "charges");

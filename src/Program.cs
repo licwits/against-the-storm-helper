@@ -63,7 +63,10 @@ namespace AtsHelper
                 {
                     if (!File.Exists(dbPath))
                     {
-                        MessageBox.Show("未找到游戏数据库文件：\n" + dbPath + "\n请先运行「更新游戏数据.bat」。", "风暴之城决策助手", MessageBoxButton.OK, MessageBoxImage.Error);
+                        MessageBox.Show(
+                            Loc.Pick("未找到游戏数据库文件：\n" + dbPath + "\n请先运行「更新游戏数据.bat」。", "Game database file not found:\n" + dbPath + "\nPlease run the data updater first."),
+                            Loc.Pick("风暴之城决策助手", "Against the Storm Helper"),
+                            MessageBoxButton.OK, MessageBoxImage.Error);
                         return 1;
                     }
 
@@ -81,7 +84,10 @@ namespace AtsHelper
                     var app = new Application();
                     app.DispatcherUnhandledException += (s, e) =>
                     {
-                        MessageBox.Show("程序发生异常：\n" + e.Exception.Message, "风暴之城决策助手", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        MessageBox.Show(
+                            Loc.Pick("程序发生异常：\n", "Unexpected error:\n") + e.Exception.Message,
+                            Loc.Pick("风暴之城决策助手", "Against the Storm Helper"),
+                            MessageBoxButton.OK, MessageBoxImage.Warning);
                         e.Handled = true;
                     };
 
@@ -95,10 +101,33 @@ namespace AtsHelper
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("启动失败：\n" + ex.ToString(), "风暴之城决策助手", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show(
+                        Loc.Pick("启动失败：\n", "Failed to start:\n") + ex.ToString(),
+                        Loc.Pick("风暴之城决策助手", "Against the Storm Helper"),
+                        MessageBoxButton.OK, MessageBoxImage.Error);
                     return 1;
                 }
             }
+        }
+
+        private static bool HasCjk(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] >= '\u4e00' && s[i] <= '\u9fff') return true;
+            }
+            return false;
+        }
+
+        private static bool EvalHasCjk(EvaluationResult ev)
+        {
+            if (ev == null) return false;
+            if (HasCjk(ev.Title) || HasCjk(ev.Subtitle) || HasCjk(ev.TagSummary)) return true;
+            if (ev.Dimensions.Any(d => HasCjk(d.Name))) return true;
+            if (ev.Pros.Any(p => HasCjk(p)) || ev.Warnings.Any(w => HasCjk(w))) return true;
+            if (ev.RecipeDiags.Any(r => HasCjk(r.OutputGoodZh) || HasCjk(r.StatusText) || r.SlotDetails.Any(HasCjk))) return true;
+            return false;
         }
 
         private static int RunSelfTest(string dbPath, string reportPath, string exePath)
@@ -111,6 +140,8 @@ namespace AtsHelper
                 if (!ok) allPass = false;
             };
 
+            string prevLang = Loc.CurrentLang;
+            Loc.CurrentLang = "zh";
             try
             {
                 var sw = Stopwatch.StartNew();
@@ -541,10 +572,107 @@ namespace AtsHelper
                     check(assoc != null && assoc.Width >= 16 && assoc.Height >= 16,
                         "Test 18b: Embedded EXE icon extracted (" + (assoc != null ? (assoc.Width + "x" + assoc.Height) : "null") + ")");
                 }
+
+                // Test 19: Complete English Localization, Score Parity, Flowchart & Bilingual OCR
+                bool allEnNames = db.Buildings.Where(b => b.IsActive).All(b => !string.IsNullOrEmpty(b.EnName))
+                    && db.Goods.All(g => !string.IsNullOrEmpty(g.EnName))
+                    && db.Races.All(r => !string.IsNullOrEmpty(r.EnName))
+                    && db.Biomes.All(bm => !string.IsNullOrEmpty(bm.EnName))
+                    && db.Orders.All(o => !string.IsNullOrEmpty(o.EnName))
+                    && db.SeasonalEffects.All(se => !string.IsNullOrEmpty(se.EnName))
+                    && db.Relics.All(rl => !string.IsNullOrEmpty(rl.EnName));
+                EffectInfo effAj, effEdu;
+                bool hasEnDescs = db.EffectsById.TryGetValue("Accidental Jerky", out effAj) && !string.IsNullOrEmpty(effAj.DescEn) && !HasCjk(effAj.DescEn)
+                    && db.EffectsById.TryGetValue("ProdSpeedForEducation", out effEdu) && !string.IsNullOrEmpty(effEdu.DescEn) && !HasCjk(effEdu.DescEn);
+                check(allEnNames && hasEnDescs,
+                    "Test 19a: All DB entity types have EnName & key cornerstone DescEn verified (no CJK)");
+
+                var zhBakery = engine.EvaluateBuilding("Bakery", scenA);
+                var zhRainMill = engine.EvaluateBuilding("Rain Mill", scenC);
+                var zhEff = engine.EvaluateEffect("Accidental Jerky", scenB);
+                var zhOrd = engine.EvaluateOrder("IB Lizards", null, ordSynCtx);
+                var zhHealth = engine.BuildHealthReport(scenA);
+
+                Loc.CurrentLang = "en";
+                var enBakery = engine.EvaluateBuilding("Bakery", scenA);
+                var enRainMill = engine.EvaluateBuilding("Rain Mill", scenC);
+                var enEff = engine.EvaluateEffect("Accidental Jerky", scenB);
+                var enOrd = engine.EvaluateOrder("IB Lizards", null, ordSynCtx);
+                var enHealth = engine.BuildHealthReport(scenA);
+
+                bool parityOk = enBakery.TotalScore == zhBakery.TotalScore && enBakery.Tier == zhBakery.Tier
+                    && enRainMill.TotalScore == zhRainMill.TotalScore && enRainMill.Tier == zhRainMill.Tier
+                    && enEff.TotalScore == zhEff.TotalScore && enEff.Tier == zhEff.Tier
+                    && enOrd.TotalScore == zhOrd.TotalScore && enOrd.Tier == zhOrd.Tier
+                    && enHealth.Count == zhHealth.Count;
+                bool zeroCjkEval = !EvalHasCjk(enBakery) && !EvalHasCjk(enRainMill) && !EvalHasCjk(enEff) && !EvalHasCjk(enOrd)
+                    && !enHealth.Any(h => HasCjk(h.Category) || HasCjk(h.Title) || HasCjk(h.Detail));
+                check(parityOk && zeroCjkEval,
+                    "Test 19b: EN score parity (" + enBakery.TotalScore + "/" + enRainMill.TotalScore + "/" + enEff.TotalScore + "/" + enOrd.TotalScore + ") & zero CJK in evaluations/health");
+                if (!zeroCjkEval)
+                {
+                    sb.AppendLine("   CJK leak check -> bakery=" + EvalHasCjk(enBakery) + ", mill=" + EvalHasCjk(enRainMill) + ", eff=" + EvalHasCjk(enEff) + ", ord=" + EvalHasCjk(enOrd)
+                        + ", health=" + enHealth.Any(h => HasCjk(h.Category) || HasCjk(h.Title) || HasCjk(h.Detail)));
+                }
+
+                var enFlow = ChainFlowchartView.BuildGraphData(db, engine, scenA, "Building", "Bakery", true);
+                bool flowOk = enFlow.Nodes.Count >= 6
+                    && enFlow.Nodes.Any(n => n.Title.Contains("Bakery"))
+                    && enFlow.Nodes.Any(n => n.Title.Contains("Flour"))
+                    && !enFlow.Nodes.Any(n => HasCjk(n.Title) || HasCjk(n.Subtitle) || HasCjk(n.BadgeText));
+                check(flowOk, "Test 19c: EN Flowchart built (" + enFlow.Nodes.Count + " nodes, mentions Bakery & Flour, zero CJK)");
+
+                RecognizeResult enBpRes, enCsRes, enOrdRes;
+                using (var enBpBmp = BuildSyntheticModalBitmapEn(
+                    "Reputation Bonus",
+                    "Your renown grows. You can now choose from one of the available blueprints.",
+                    new string[] { "Rain Mill", "Brewery", "Lumbermill" },
+                    "BP", false))
+                {
+                    enBpRes = new LiveScreenRecognizer().RecognizeFromBitmap(enBpBmp, db);
+                }
+                using (var enCsBmp = BuildSyntheticModalBitmapEn(
+                    "CHOOSE A CORNERSTONE",
+                    "No one can weather the storm alone. The Queen offers you a cornerstone.",
+                    new string[] { "Sahilda's Secret Cookbook", "Work Safety Guide" },
+                    "CS", true))
+                {
+                    enCsRes = new LiveScreenRecognizer().RecognizeFromBitmap(enCsBmp, db);
+                }
+                using (var enOrdBmp = BuildSyntheticModalBitmapEn(
+                    "Choose an order",
+                    "The crown sends you new orders, viceroy. Pick one, and the rest will go to the other settlements.",
+                    new string[] { "Trappers", "Big Delivery" },
+                    "ORD", false))
+                {
+                    enOrdRes = new LiveScreenRecognizer().RecognizeFromBitmap(enOrdBmp, db);
+                }
+
+                var enBpIds = enBpRes.Cards.Select(c => c.Id).ToList();
+                var enCsIds = enCsRes.Cards.Select(c => c.Id).ToList();
+                var enOrdIds = enOrdRes.Cards.Select(c => c.Id).ToList();
+                var enHitBp = enBpRes.Cards.Count > 0 ? LiveScreenRecognizer.HitTestSelectButton(enBpRes, enBpRes.Cards[0].NormX, enBpRes.Cards[0].SelectBtnCenterY, enBpRes.Cards[0].NormX, enBpRes.Cards[0].SelectBtnCenterY) : null;
+                var enHitDecline = enCsRes.Cards.Count > 0 ? LiveScreenRecognizer.HitTestSelectButton(enCsRes, enCsRes.Cards[0].NormX, 0.935, enCsRes.Cards[0].NormX, 0.935) : null;
+                var enHitReroll = enCsRes.Cards.Count > 1 ? LiveScreenRecognizer.HitTestSelectButton(enCsRes, enCsRes.Cards[1].NormX, 0.935, enCsRes.Cards[1].NormX, 0.935) : null;
+                bool ok19d = enBpRes.DialogKind == RecognizedDialogKind.Blueprints && enBpIds.Count == 3 && enBpIds[0] == "Rain Mill" && enBpIds[1] == "Brewery" && enBpIds[2] == "Lumbermill"
+                    && enCsRes.DialogKind == RecognizedDialogKind.Cornerstones && enCsIds.Count == 2 && enCsIds[0] == "Accidental Jerky" && enCsIds[1] == "ProdSpeedForEducation"
+                    && enOrdRes.DialogKind == RecognizedDialogKind.Orders && enOrdIds.Count == 2 && enOrdIds[0] == "IB Lizards" && enOrdIds[1] == "IB Building Packs"
+                    && enHitBp != null && enHitBp.Id == "Rain Mill" && enHitDecline == null && enHitReroll == null;
+                check(ok19d, "Test 19d: EN OCR modals BP[" + string.Join(",", enBpIds) + "] CS[" + string.Join(",", enCsIds) + "] ORD[" + string.Join(",", enOrdIds) + "] & Pick/Decline hit-test");
+                if (!ok19d)
+                {
+                    sb.AppendLine("   EN BP lines: " + string.Join(" | ", enBpRes.DebugLines));
+                    sb.AppendLine("   EN CS lines: " + string.Join(" | ", enCsRes.DebugLines));
+                    sb.AppendLine("   EN ORD lines: " + string.Join(" | ", enOrdRes.DebugLines));
+                }
             }
             catch (Exception ex)
             {
                 check(false, "Unhandled exception during self-test: " + ex.ToString());
+            }
+            finally
+            {
+                Loc.CurrentLang = prevLang;
             }
 
             sb.AppendLine("OVERALL: " + (allPass ? "ALL TESTS PASSED" : "SOME TESTS FAILED"));
@@ -630,6 +758,75 @@ namespace AtsHelper
                     if (addTopLeftOrderText)
                     {
                         g.DrawString("女王指令", cardFont, whiteBrush, W * 0.02f, H * 0.04f);
+                    }
+                }
+            }
+            return bmp;
+        }
+
+        private static Bitmap BuildSyntheticModalBitmapEn(
+            string title,
+            string envoyLine,
+            string[] cardTitles,
+            string mode,
+            bool addBottomDeclineReroll)
+        {
+            const int W = 1600;
+            const int H = 1000;
+            var bmp = new Bitmap(W, H, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.FromArgb(255, 20, 29, 23));
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+
+                var sfCenter = new StringFormat { Alignment = StringAlignment.Center };
+                using (var titleFont = new Font("Arial", 28f, System.Drawing.FontStyle.Bold))
+                using (var cardFont = new Font("Arial", 21f, System.Drawing.FontStyle.Bold))
+                using (var bodyFont = new Font("Arial", 16f, System.Drawing.FontStyle.Regular))
+                using (var btnFont = new Font("Arial", 18f, System.Drawing.FontStyle.Bold))
+                using (var goldBrush = new SolidBrush(Color.FromArgb(255, 230, 195, 110)))
+                using (var whiteBrush = new SolidBrush(Color.White))
+                {
+                    if (!string.IsNullOrEmpty(title))
+                        g.DrawString(title, titleFont, whiteBrush, W * 0.44f, H * 0.06f, sfCenter);
+
+                    if (!string.IsNullOrEmpty(envoyLine))
+                    {
+                        g.DrawString("The Queen's Envoy", bodyFont, goldBrush, W * 0.20f, H * 0.16f);
+                        g.DrawString(envoyLine, bodyFont, whiteBrush, W * 0.20f, H * 0.21f);
+                    }
+
+                    if (cardTitles != null && cardTitles.Length > 0)
+                    {
+                        float[] centers = cardTitles.Length == 2
+                            ? new float[] { 0.25f, 0.59f }
+                            : new float[] { 0.22f, 0.44f, 0.66f };
+
+                        for (int i = 0; i < cardTitles.Length; i++)
+                        {
+                            float cx = W * centers[i];
+                            float titleY = (mode == "ORD") ? H * 0.38f : H * 0.50f;
+                            g.DrawString(cardTitles[i], cardFont, whiteBrush, cx, titleY, sfCenter);
+
+                            if (mode == "BP")
+                            {
+                                g.DrawString("Can produce:", bodyFont, whiteBrush, cx, H * 0.64f, sfCenter);
+                                g.DrawString("Rain engine: Drizzle Water", bodyFont, whiteBrush, cx, H * 0.72f, sfCenter);
+                            }
+                            else if (mode == "ORD")
+                            {
+                                g.DrawString("Objective", bodyFont, whiteBrush, cx, H * 0.46f, sfCenter);
+                                g.DrawString("Rewards", bodyFont, whiteBrush, cx, H * 0.60f, sfCenter);
+                            }
+
+                            g.DrawString("Pick", btnFont, whiteBrush, cx, H * 0.84f, sfCenter);
+                        }
+                    }
+
+                    if (addBottomDeclineReroll)
+                    {
+                        g.DrawString("Decline", btnFont, whiteBrush, W * 0.25f, H * 0.92f, sfCenter);
+                        g.DrawString("Reroll (0)", btnFont, whiteBrush, W * 0.59f, H * 0.92f, sfCenter);
                     }
                 }
             }

@@ -76,7 +76,7 @@ try {
     [ShellNotify]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
 } catch { }
 
-Write-Host '=== Step 4: Run Automated Self-Test (18 Groups, registers WMI daemon auto-start) ===' -ForegroundColor Cyan
+Write-Host '=== Step 4: Run Automated Self-Test (19 Groups, registers WMI daemon auto-start) ===' -ForegroundColor Cyan
 $proc = Start-Process -FilePath $outExe -ArgumentList '--self-test' -Wait -PassThru
 $reportPath = Join-Path $rootDir 'self_test_report.txt'
 if (Test-Path $reportPath) {
