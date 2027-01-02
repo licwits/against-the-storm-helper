@@ -28,7 +28,7 @@ Write-Host '=== Step 1: Stage clean release files ===' -ForegroundColor Cyan
 Copy-Item $exePath -Destination (Join-Path $stageApp '风暴之城决策助手.exe')
 Copy-Item $icoPath -Destination (Join-Path $stageApp 'assets\app.ico')
 Copy-Item $dbPath -Destination (Join-Path $stageApp 'data\game_db.json')
-foreach ($f in @('启动助手.bat', '开启随游戏自动启停.bat', '关闭随游戏自动启停.bat', 'README.md', 'LICENSE')) {
+foreach ($f in @('启动助手.bat', '开启随游戏自动启停.bat', '关闭随游戏自动启停.bat', 'README.md', 'README_EN.md', 'LICENSE')) {
     $fp = Join-Path $rootDir $f
     if (Test-Path $fp) { Copy-Item $fp -Destination (Join-Path $stageApp $f) }
 }

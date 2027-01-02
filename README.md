@@ -8,7 +8,9 @@
   原生 Windows 桌面游戏伴侣 · 免 Steam Mod · 不注入内存 · 不修改游戏文件 · 不影响成就 · <strong>中 / EN 双语</strong>
 </p>
 
-> **English Quick Start**: Native Windows 10/11 decision companion for *Against the Storm* (`v1.11.5R`, all DLCs). No mods, no memory injection, achievement-safe. Supports **full English & Simplified Chinese UI, database, flowchart, installer, and live OCR** — click **`EN / 中`** on the title bar to switch anytime. Download the latest installer or portable ZIP from [**Releases**](https://github.com/licwits/against-the-storm-helper/releases/latest).
+<p align="center">
+  <strong>简体中文</strong> · <a href="README_EN.md">English</a>
+</p>
 
 <p align="center">
   <a href="https://github.com/licwits/against-the-storm-helper/releases/latest"><strong>⬇️ 下载最新版（一键安装包 / 绿色免安装版）</strong></a>
@@ -85,6 +87,7 @@
 | :--- | :--- |
 | `Alt + Q` | 全局呼出 / 隐藏助手窗口 |
 | 双击标题栏 | 在「极简悬浮 HUD」与「完整工作台」之间快速切换 |
+| 点击顶部 **`EN / 中`** 按钮 | 实时切换中英文界面、评分文案与思维导图语言 |
 | 拖动顶部「背景」拉杆 | 实时调整背景不透明度（文字始终保持清晰） |
 | `🔄` 刷新按钮 | 立即刷新存档并强制重新识别当前画面 |
 
